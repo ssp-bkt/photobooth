@@ -26,7 +26,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@300;400;500;600;700&family=Caveat:wght@500;700&family=Charm:wght@700&family=Dancing+Script:wght@600;700&family=Pacifico&family=Sriracha&family=Instrument+Serif:ital@0;1&family=Special+Elite&family=Nanum+Pen+Script&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@300;400;500;600;700&family=Caveat:wght@500;700&family=Charm:wght@700&family=Dancing+Script:wght@600;700&family=Pacifico&family=Sriracha&family=Instrument+Serif:ital@0;1&family=Special+Elite&family=Nanum+Pen+Script&family=Silkscreen:wght@400;700&family=Mali:wght@600&family=Itim&family=Pattaya&family=Cherry+Bomb+One&family=Fredoka:wght@600&family=Sniglet:wght@800&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#f4f2fb; --surface:#ffffff; --ink:#161616; --ink2:#3b3a37; --muted:#878279; --line:#e7e4de; --chip:#f0eee9;
@@ -587,6 +587,7 @@ dialog#maker::backdrop,dialog#printer::backdrop{background:rgba(20,16,24,.45);-w
         <ul>
           <li>งานส่วนตัว / งานเล็ก (วันเกิด งานเลี้ยง งานโรงเรียน) — ใช้ฟรี สนับสนุนผู้สร้างได้ตามใจ</li>
           <li>งานใหญ่ / องค์กร / งานที่มีสปอนเซอร์ — ขอสนับสนุนผู้สร้างอย่างน้อย 299 บาทต่องาน</li>
+          <li>โลโก้ ชื่องาน และรูปที่ใส่ ต้องเป็นของคุณเองหรือได้รับอนุญาตจากเจ้าของแล้ว</li>
           <li class="no">ห้ามนำไปหารายได้เชิงพาณิชย์เพิ่มเติม เช่น เก็บเงินแขกต่อรูป ขายต่อ หรือรับจ้างทำบูธด้วยเว็บนี้</li>
         </ul>
         <details class="mkdonate" id="mkDonate"><summary>สนับสนุนผู้สร้าง ✦</summary><div class="mkdonin"><img src="donate-qr.png" width="353" height="353" alt="QR พร้อมเพย์ สนับสนุนผู้สร้าง" loading="lazy"><div><b>สนับสนุนผู้สร้าง ✦</b><br>สแกน QR พร้อมเพย์ด้วยแอปธนาคาร</div></div></details>
@@ -677,6 +678,12 @@ const TEXT_FONTS = {
   clean:   {name:'มินิมอล',      family:'Anuphan',          css:'600 {s}px Anuphan, sans-serif'},
   typer:   {name:'พิมพ์ดีด',      family:'"Special Elite"', css:'400 {s}px "Special Elite", Sriracha, monospace'},
   marker:  {name:'ปากกาเมจิก',    family:'"Nanum Pen Script"', css:'400 {s}px "Nanum Pen Script", Sriracha, cursive'},
+  mali:    {name:'มะลิกลมมน',     family:'Mali',             css:'600 {s}px Mali, Sriracha, cursive'},
+  itim:    {name:'อิ่มน่ารัก',      family:'Itim',             css:'400 {s}px Itim, Sriracha, cursive'},
+  pattaya: {name:'พัทยาป๊อป',      family:'Pattaya',          css:'400 {s}px Pattaya, Sriracha, cursive'},
+  bubble:  {name:'Bubble',       family:'"Cherry Bomb One"', css:'400 {s}px "Cherry Bomb One", Itim, cursive'},
+  round:   {name:'Round',        family:'Fredoka',          css:'600 {s}px Fredoka, Mali, sans-serif'},
+  sniglet: {name:'Sniglet',      family:'Sniglet',          css:'800 {s}px Sniglet, Itim, sans-serif'},
 };
 const fontCSS = (k,s) => TEXT_FONTS[k].css.replace('{s}', Math.round(s));
 const INK = ['#ffffff','#161616','#ff3d7f','#ffd23f','#3d8bff','#c6ff3d','#ff8a3d','#b48cff'];
@@ -1351,7 +1358,7 @@ const SHAPES = [
   {id:'arch', name:'ประตูโค้ง', draw:(c,img,x,y,w,h)=>clipDraw(c,img,x,y,w,h,()=>{ const rh=Math.min(w/2,h*.55); c.beginPath(); c.moveTo(x,y+h); c.lineTo(x,y+rh); c.ellipse(x+w/2,y+rh,w/2,rh,0,Math.PI,Math.PI*2); c.lineTo(x+w,y+h); c.closePath(); })},
   {id:'oval', name:'วงรี', wm:(x,y,w,h)=>({x:x+w-6,y:y+h-12,align:'right',onPhoto:false}), draw:(c,img,x,y,w,h)=>clipDraw(c,img,x,y,w,h,()=>{ c.beginPath(); c.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2); })},
   {id:'heart', name:'หัวใจ', wm:(x,y,w,h)=>({x:x+w-6,y:y+h-12,align:'right',onPhoto:false}), draw:(c,img,x,y,w,h)=>clipDraw(c,img,x,y,w,h,()=>heartIn(c,x,y,w,h))},
-  {id:'polaroid', name:'โพลารอยด์', wm:(x,y,w,h)=>({x:x+w/2,y:y+h-31,align:'center',onPhoto:false,color:'#8a8580'}), draw:(c,img,x,y,w,h,i)=>tilted(c,x,y,w,h,(i%2?1:-1)*.018,()=>{
+  {id:'polaroid', name:'รูปอินสแตนท์', wm:(x,y,w,h)=>({x:x+w/2,y:y+h-31,align:'center',onPhoto:false,color:'#8a8580'}), draw:(c,img,x,y,w,h,i)=>tilted(c,x,y,w,h,(i%2?1:-1)*.018,()=>{
     c.save(); c.shadowColor='rgba(0,0,0,.18)'; c.shadowBlur=18; c.shadowOffsetY=6; c.fillStyle='#fff'; c.fillRect(0,0,w,h); c.restore();
     const p=18, pb=62; clipDraw(c,img,p,p,w-2*p,h-p-pb,()=>{ c.beginPath(); c.rect(p,p,w-2*p,h-p-pb); }); })},
   {id:'tape', name:'สแครปบุ๊ก', wm:(x,y,w,h)=>({x:x+w-34,y:y+h-34,align:'right',onPhoto:true}), draw:(c,img,x,y,w,h,i)=>tilted(c,x,y,w,h,(i%2?1:-1)*.025,()=>{
@@ -3123,7 +3130,7 @@ requestAnimationFrame(liveLoop);
 
 /* ================= INIT ================= */
 visitCounter(); loadStats();
-try{ ['700 20px Silkscreen','400 20px Pacifico','700 20px Charm','700 20px "Dancing Script"','700 20px "Special Elite"','400 20px "Instrument Serif"','800 20px Anuphan','400 20px "Nanum Pen Script"'].forEach(f=>document.fonts.load(f,'สุขสันต์ Aa')); }catch(e){}
+try{ ['600 20px Mali','400 20px Itim','400 20px Pattaya','400 20px "Cherry Bomb One"','600 20px Fredoka','800 20px Sniglet','700 20px Silkscreen','400 20px Pacifico','700 20px Charm','700 20px "Dancing Script"','700 20px "Special Elite"','400 20px "Instrument Serif"','800 20px Anuphan','400 20px "Nanum Pen Script"'].forEach(f=>document.fonts.load(f,'สุขสันต์ Aa')); }catch(e){}
 // secret door: tap the little "by ssp" under the logo 5 times quickly
 { let taps=0, tm=0; $('.brand .by').addEventListener('click',()=>{ clearTimeout(tm); tm=setTimeout(()=>taps=0,1500); if(++taps>=5){ taps=0; ownerLogin(); } }); }
 addScrollNav($('#stickerCats')); addScrollNav($('#frameCats')); addScrollNav($('#tabs')); $('#tabs').parentElement.classList.add('tabsnav');
