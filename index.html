@@ -1336,7 +1336,40 @@ function dreamyBg(c,W,H,base,cols,seed,o){ o=o||{}; fill(c,W,H,base); const R=rn
   ['dreamButter','ฟุ้งเนยฟ้า','#fffaee',['#fff0b5','#ffdcc2','#d7e9ff'],'#9a7a30',{}],
 ].forEach(([id,name,base,cols,ink,o],k)=>FRAMES.push({id,name,cat:'ฟุ้งพาสเทล',ink,bg:(c,W,H)=>dreamyBg(c,W,H,base,cols,500+k*13,o),
   fg:(c,W,H,t,o)=>{ c.save(); c.shadowColor='rgba(255,255,255,.95)'; c.shadowBlur=34; c.fillStyle='#fff'; for(const q of o.cells){ roundRect(c,q.x,q.y,q.w,q.h,14); c.fill(); c.fill(); } c.restore(); }}));
-const FRAME_CATS = ['ทั้งหมด','ฟุ้งพาสเทล','พิกเซล','สายอาชีพ','วินเทจอาร์ต','ผ้าลินิน','ดวงดาว','ตัดแปะ','มินิมอล','น่ารัก','สีแสบ','ออร่า','เรโทร'];
+/* ---- festival frames: patterned backgrounds sprinkled with the festival stickers (kept off text and photos) ---- */
+function festHeader(c,W,H,top,mid,l,r){ const cy=top*.56+8, gs=Math.min(W*.5,top*2.5), ss=Math.min(top*1.05,W*.17);
+  const draw=(k,x,y,s,rot)=>{ const f=ART[k]; if(!f) return; c.save(); c.translate(x,y); c.rotate(rot||0); c.scale(s,s); f(c); c.restore(); };
+  draw(mid,W/2,cy,gs,0); draw(l,W*.13,cy+4,ss,-.12); draw(r,W*.87,cy+4,ss,.12); }
+function artScatter(c,W,H,seed,kinds,size,gap,rotAmt){ const R=rng(seed); let i=0;
+  for(let gy=gap/2;gy<H;gy+=gap) for(let gx=gap/2;gx<W;gx+=gap){ if(R()<.3) continue; const k=kinds[i++%kinds.length], x=gx+(R()-.5)*gap*.6, y=gy+(R()-.5)*gap*.6, s=size*(.8+R()*.4), rot=(R()-.5)*(rotAmt??.6);
+    if(decorHit(x,y,s*.45)) continue; const f=ART[k]; if(!f) continue; c.save(); c.translate(x,y); c.rotate(rot); c.scale(s,s); f(c); c.restore(); } }
+function snowflake(c,x,y,r,col){ c.save(); c.translate(x,y); c.strokeStyle=col; c.lineWidth=Math.max(1.2,r*.12); c.lineCap='round'; c.beginPath();
+  for(let i=0;i<6;i++){ const a=i*Math.PI/3; c.moveTo(0,0); c.lineTo(Math.cos(a)*r,Math.sin(a)*r); const bx=Math.cos(a)*r*.6, by=Math.sin(a)*r*.6; for(const d of [-.6,.6]){ c.moveTo(bx,by); c.lineTo(bx+Math.cos(a+d)*r*.3,by+Math.sin(a+d)*r*.3); } } c.stroke(); c.restore(); }
+function flakes(c,W,H,seed,col,n){ const R=rng(seed); for(let i=0;i<n;i++){ const x=R()*W, y=R()*H, r=5+R()*12; if(decorHit(x,y,r)) continue; snowflake(c,x,y,r,col); } }
+function confettiBg(c,W,H,seed,cols,n){ const R=rng(seed); for(let i=0;i<n;i++){ const x=R()*W, y=R()*H; if(decorHit(x,y,8)) continue; c.save(); c.translate(x,y); c.rotate(R()*6); c.fillStyle=cols[i%cols.length]; if(i%3) c.fillRect(-7,-3,14,6); else { c.beginPath(); c.arc(0,0,4,0,7); c.fill(); } c.restore(); } }
+function floralPrint(c,W,H,seed,cols){ const R=rng(seed); for(let gy=30;gy<H;gy+=90) for(let gx=30+(gy/90%2)*45;gx<W;gx+=90){ const x=gx+(R()-.5)*30, y=gy+(R()-.5)*30, r=18+R()*14; if(decorHit(x,y,r)) continue;
+    c.save(); c.translate(x,y); c.rotate(R()*6); c.fillStyle=cols[Math.floor(R()*cols.length)]; for(let k=0;k<5;k++){ const a=k/5*Math.PI*2; c.beginPath(); c.ellipse(Math.cos(a)*r*.55,Math.sin(a)*r*.55,r*.5,r*.32,a,0,7); c.fill(); } c.fillStyle='#fff3b0'; c.beginPath(); c.arc(0,0,r*.25,0,7); c.fill(); c.restore();
+    if(R()<.6){ c.save(); c.translate(x+r*1.2,y+r*.6); c.rotate(R()*6); c.fillStyle='rgba(95,174,90,.85)'; c.beginPath(); c.ellipse(0,0,r*.6,r*.22,0,0,7); c.fill(); c.restore(); } } }
+function ripples(c,W,H,y0,col){ c.save(); c.strokeStyle=col; c.lineWidth=2; for(let y=y0;y<H;y+=26){ c.beginPath(); for(let x=-20;x<=W+20;x+=40){ c.quadraticCurveTo(x+10,y-6,x+20,y); c.quadraticCurveTo(x+30,y+6,x+40,y); } c.stroke(); } c.restore(); }
+function vgrad(c,W,H,a,b){ const g=c.createLinearGradient(0,0,0,H); g.addColorStop(0,a); g.addColorStop(1,b); c.fillStyle=g; c.fillRect(0,0,W,H); }
+FRAMES.push(
+  {id:'fXmas',name:'คริสต์มาส',cat:'เทศกาล', top:120,fg:(c,W,H,t)=>festHeader(c,W,H,t||0,'gChristmas','xmasTree','gift'),ink:'#9b1b30',bg:(c,W,H)=>{ fill(c,W,H,'#fbf3ec'); c.fillStyle='rgba(200,40,60,.06)'; for(let x=0;x<W;x+=36) c.fillRect(x,0,14,H); for(let y=0;y<H;y+=36) c.fillRect(0,y,W,14);
+    artScatter(c,W,H,11,['xmasTree','candyCane','santaHat','stocking','snowman','gift'],70,150); }},
+  {id:'fSnow',name:'หิมะฤดูหนาว',cat:'เทศกาล', top:120,fg:(c,W,H,t)=>festHeader(c,W,H,t||0,'gHolidays','snowman','santaHat'),ink:'#3d5f8f',bg:(c,W,H)=>{ vgrad(c,W,H,'#e6f1ff','#f7fbff'); flakes(c,W,H,7,'rgba(120,160,220,.7)',W*H/9000); flakes(c,W,H,8,'#ffffff',W*H/12000); }},
+  {id:'fNewYear',name:'ปีใหม่',cat:'เทศกาล', top:120,fg:(c,W,H,t)=>festHeader(c,W,H,t||0,'gNewYear','cheers','fireworks'),ink:'#f6d77a',bg:(c,W,H)=>{ vgrad(c,W,H,'#151a3a','#2a1f48'); starField(c,W,H,5,W*H/3000,['#ffffff','#fff3c4'],1.4); artScatter(c,W,H,13,['fireworks','cheers','fireworks','disco'],80,170,.3); confettiBg(c,W,H,3,['#f6d77a','#ffffff','#ff8fb3'],W*H/9000); }},
+  {id:'fLunar',name:'ตรุษจีน',cat:'เทศกาล', top:120,fg:(c,W,H,t)=>festHeader(c,W,H,t||0,'gLunar','lanternRed','angpao'),ink:'#f6c94a',bg:(c,W,H)=>{ fill(c,W,H,'#b3202c'); c.save(); c.strokeStyle='rgba(246,201,74,.22)'; c.lineWidth=2;
+      for(let y=20;y<H;y+=60) for(let x=(y/60%2)*40;x<W;x+=80){ c.beginPath(); c.arc(x,y,16,Math.PI,0); c.arc(x+16,y,8,Math.PI,0,true); c.stroke(); } c.restore(); artScatter(c,W,H,17,['lanternRed','angpao','lanternRed'],76,170); }},
+  {id:'fSongkran',name:'สงกรานต์',cat:'เทศกาล', top:120,fg:(c,W,H,t)=>festHeader(c,W,H,t||0,'gSongkran','khanNam','waterGun'),ink:'#1d5f9a',bg:(c,W,H)=>{ fill(c,W,H,'#bfe6ff'); floralPrint(c,W,H,19,['#ff8fb3','#ffd23f','#ffffff','#ff9a5a','#b9a2ff']); artScatter(c,W,H,23,['khanNam','waterGun'],78,230,.4); }},
+  {id:'fLoyKrathong',name:'ลอยกระทง',cat:'เทศกาล', top:120,fg:(c,W,H,t)=>festHeader(c,W,H,t||0,'gLoyKrathong','krathong','khomLoy'),ink:'#ffe9a8',bg:(c,W,H)=>{ vgrad(c,W,H,'#0f1b3f','#24315f'); starField(c,W,H,9,W*H/3500,['#ffffff','#fff3c4'],1.3);
+      if(!decorHit(W-80,80,50)){ c.save(); c.shadowColor='#fff3c4'; c.shadowBlur=30; c.fillStyle='#fff6d6'; c.beginPath(); c.arc(W-80,80,36,0,7); c.fill(); c.restore(); }
+      ripples(c,W,H,H*.55,'rgba(143,184,240,.25)'); artScatter(c,W,H,29,['krathong','khomLoy','krathong'],72,180,.2); }},
+  {id:'fHalloween',name:'ฮาโลวีน',cat:'เทศกาล', top:120,fg:(c,W,H,t)=>festHeader(c,W,H,t||0,'gHalloween','pumpkin','bat'),ink:'#ff9a3c',bg:(c,W,H)=>{ vgrad(c,W,H,'#2a1f3a','#3d2650'); starField(c,W,H,4,W*H/4000,['#ffd9a8'],1.2); artScatter(c,W,H,31,['pumpkin','bat','witchHat','ghost','bat'],72,160); }},
+  {id:'fValentine',name:'วาเลนไทน์',cat:'เทศกาล', top:120,fg:(c,W,H,t)=>festHeader(c,W,H,t||0,'gValentine','rose','laceHeart'),ink:'#b0405e',bg:(c,W,H)=>{ fill(c,W,H,'#fff0f4'); const R=rng(41); for(let i=0;i<W*H/6000;i++){ const x=R()*W, y=R()*H, s=6+R()*14; if(decorHit(x,y,s)) continue; heartP(c,x,y,s); c.fillStyle=['#ffb3c8','#ff8fb3','#ffd0dc'][i%3]; c.fill(); }
+      artScatter(c,W,H,43,['rose','laceHeart','lips','envelope'],70,190); }},
+  {id:'fBirthday',name:'วันเกิด',cat:'เทศกาล', top:120,fg:(c,W,H,t)=>festHeader(c,W,H,t||0,'gBirthday','cake','balloons'),ink:'#6a4fa3',bg:(c,W,H)=>{ fill(c,W,H,'#fffaf2'); confettiBg(c,W,H,5,['#ff8fb3','#8fb8f0','#ffd23f','#9fe3cf','#b9a2ff'],W*H/3500); artScatter(c,W,H,47,['balloons','cake','partyHat','gift','bunting'],78,170,.3); }},
+  {id:'fGrad',name:'รับปริญญา',cat:'เทศกาล', top:120,fg:(c,W,H,t)=>festHeader(c,W,H,t||0,'gGrad','gradBear','gradCap'),ink:'#e3b445',bg:(c,W,H)=>{ vgrad(c,W,H,'#1f2a4a','#2d3a63'); confettiBg(c,W,H,9,['#e3b445','#ffffff','#f6d77a'],W*H/6000); artScatter(c,W,H,53,['gradCap','diploma','medal','gradBear','trophy'],74,175,.3); }},
+);
+const FRAME_CATS = ['ทั้งหมด','เทศกาล','ฟุ้งพาสเทล','พิกเซล','สายอาชีพ','วินเทจอาร์ต','ผ้าลินิน','ดวงดาว','ตัดแปะ','มินิมอล','น่ารัก','สีแสบ','ออร่า','เรโทร'];
 
 /* ================= PHOTO SHAPES ================= */
 function fillPhoto(c,img,x,y,w,h){
