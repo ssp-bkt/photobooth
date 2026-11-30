@@ -1779,7 +1779,7 @@ Object.assign(ART_SETS.scrap, {
   barcode:c=>{ c.save(); c.rotate(.05); paperPiece(c,()=>{ c.beginPath(); c.rect(-.4,-.2,.8,.4); },'#fffefa'); const R=rng(21); c.fillStyle='#1d1d1d';
     for(let x=-.33;x<.33;){ const w=.006+R()*.018; c.fillRect(x,-.15,w,.2); x+=w+.006+R()*.012; }
     utext(c,'0 214 2026 ♡',0,.12,.045,'600 {s}px ui-monospace, Menlo, monospace','#1d1d1d'); c.restore(); },
-  butterfly:c=>{ c.save(); c.rotate(-.15); const wing=(sx)=>{ c.save(); c.scale(sx,1); c.moveTo(0,-.02); c.bezierCurveTo(.12,-.4,.48,-.38,.38,-.08); c.bezierCurveTo(.32,.02,.14,.02,0,0);
+  paperButterfly:c=>{ c.save(); c.rotate(-.15); const wing=(sx)=>{ c.save(); c.scale(sx,1); c.moveTo(0,-.02); c.bezierCurveTo(.12,-.4,.48,-.38,.38,-.08); c.bezierCurveTo(.32,.02,.14,.02,0,0);
       c.moveTo(0,.02); c.bezierCurveTo(.14,.02,.42,.06,.36,.28); c.bezierCurveTo(.3,.44,.08,.36,0,.05); c.restore(); };
     c.save(); paperShadow(c); c.beginPath(); wing(1); wing(-1); c.fillStyle='#b9d4f5'; c.fill(); c.restore(); c.save(); c.beginPath(); wing(1); wing(-1); c.clip();
     c.fillStyle='rgba(255,255,255,.55)'; for(const sx of [-1,1]){ dot(c,sx*.25,-.16,.06); dot(c,sx*.19,.2,.04); } c.restore();
@@ -2192,7 +2192,7 @@ Object.assign(ART_SETS.flowers,{
   callaTrio:c=>{ for(const pass of [0,1]){ for(const [x,r] of [[-.12,-.25],[.0,0],[.12,.25]]) flStem(c,pass,[x*.3,.42,x*.6,.1,x*1.4,-.06],.022);
       callaHead(c,pass,-.2,-.22,.55,-.35); callaHead(c,pass,.2,-.22,.55,.35); callaHead(c,pass,0,-.3,.6,0); if(pass===1) bow(c,0,.28,.1,'#f1e3c8'); } },
   sunflower:c=>{ for(const pass of [0,1]){ flStem(c,pass,[0,.46,.02,.2,0,.1]); flLeaf(c,pass,.0,.3,.22,-.5); rayFlower(c,pass,0,-.12,.3,16,'#f6c22e','#7a4a24',.5); } },
-  daisy:c=>{ for(const pass of [0,1]){ flStem(c,pass,[0,.46,-.02,.22,0,.1]); flLeaf(c,pass,0,.32,.2,Math.PI+.5); rayFlower(c,pass,0,-.12,.3,14,'#fffdf8','#f4c430',.48); } },
+  daisyFlower:c=>{ for(const pass of [0,1]){ flStem(c,pass,[0,.46,-.02,.22,0,.1]); flLeaf(c,pass,0,.32,.2,Math.PI+.5); rayFlower(c,pass,0,-.12,.3,14,'#fffdf8','#f4c430',.48); } },
   tulipPink:c=>{ for(const pass of [0,1]){ flStem(c,pass,[0,.46,.02,.2,0,-.02]); flLeaf(c,pass,0,.36,.28,-1.1);
       flPart(c,pass,()=>{ c.beginPath(); c.moveTo(-.16,-.36); c.quadraticCurveTo(-.2,-.02,0,.0); c.quadraticCurveTo(.2,-.02,.16,-.36); c.lineTo(.08,-.24); c.lineTo(0,-.4); c.lineTo(-.08,-.24); c.closePath(); },'#f6a3be'); } },
   lilyValley:c=>{ for(const pass of [0,1]){ PTail(c,pass,[-.2,.46,-.12,-.3,.3,-.26],FL_STEM,.022); flLeaf(c,pass,-.2,.44,.5,-1.25);
@@ -2345,7 +2345,7 @@ Object.assign(ART_SETS.cats,PET_EXTRA_CATS); Object.assign(ART_SETS.dogs,PET_EXT
 /* party & decoration items */
 function dcBow(c,x,y,r,col,rot){ c.save(); c.translate(x,y); c.rotate(rot||0); bow(c,0,0,r*1.18,'#fff'); bow(c,0,0,r,col); c.restore(); }
 ART_SETS.deco={
-  bowPink:c=>dcBow(c,0,0,.36,'#ff8fb3'), bowRed:c=>dcBow(c,0,0,.36,'#d8344f'), bowBlue:c=>dcBow(c,0,0,.36,'#8fb8f0'), bowBlack:c=>dcBow(c,0,0,.36,'#2b2326'), bowCream:c=>dcBow(c,0,0,.36,'#f3e3c6'),
+  dBowPink:c=>dcBow(c,0,0,.36,'#ff8fb3'), dBowRed:c=>dcBow(c,0,0,.36,'#d8344f'), dBowBlue:c=>dcBow(c,0,0,.36,'#8fb8f0'), dBowBlack:c=>dcBow(c,0,0,.36,'#2b2326'), dBowCream:c=>dcBow(c,0,0,.36,'#f3e3c6'),
   balloons:c=>{ const B=[[-.18,-.12,'#ff8fb3'],[.16,-.18,'#8fb8f0'],[0,-.3,'#ffd23f']]; for(const pass of [0,1]){ for(const [x,y] of B) PTail(c,pass,[x,y+.18,x*.4,.2,0,.46],'#8a7a70',.006);
       for(const [x,y,col] of B) PP(c,pass,()=>{ c.beginPath(); c.ellipse(x,y,.15,.18,0,0,Math.PI*2); },col); }
     c.fillStyle='rgba(255,255,255,.55)'; for(const [x,y] of B) dot(c,x-.06,y-.07,.03,.05); },
@@ -2365,7 +2365,7 @@ ART_SETS.deco={
   lights:c=>{ c.strokeStyle='#fff'; c.lineWidth=.03; c.beginPath(); c.moveTo(-.48,-.24); c.quadraticCurveTo(0,.12,.48,-.24); c.stroke(); c.strokeStyle='#5a6a5a'; c.lineWidth=.012; c.stroke();
     const cols=['#ffd23f','#ff8fb3','#8fe0cf','#8fb8f0','#ffb84d','#b9a2ff']; for(let i=0;i<6;i++){ const t=(i+.5)/6, x=-.48+t*.96, y=-.24+t*(1-t)*1.44*.5*2*.5;
       c.save(); c.translate(x,y+.06); c.shadowColor=cols[i]; c.shadowBlur=10; c.fillStyle='#fff'; dot(c,0,0,.055,.075); c.fillStyle=cols[i]; dot(c,0,0,.04,.06); c.restore(); c.fillStyle='#5a6a5a'; c.fillRect(x-.02,y-.02,.04,.03); } },
-  pearls:c=>{ for(let i=0;i<13;i++){ const a=Math.PI*.1+i/12*Math.PI*.8, x=Math.cos(a)*-.42, y=Math.sin(a)*.42-.18; c.fillStyle='#fff'; dot(c,x,y,.06); const g=c.createRadialGradient(x-.015,y-.015,0,x,y,.05); g.addColorStop(0,'#ffffff'); g.addColorStop(1,'#e6dccf'); c.fillStyle=g; dot(c,x,y,.048); } },
+  pearlString:c=>{ for(let i=0;i<13;i++){ const a=Math.PI*.1+i/12*Math.PI*.8, x=Math.cos(a)*-.42, y=Math.sin(a)*.42-.18; c.fillStyle='#fff'; dot(c,x,y,.06); const g=c.createRadialGradient(x-.015,y-.015,0,x,y,.05); g.addColorStop(0,'#ffffff'); g.addColorStop(1,'#e6dccf'); c.fillStyle=g; dot(c,x,y,.048); } },
   disco:c=>{ for(const pass of [0,1]) PP(c,pass,()=>circ(c,0,.04,.36),'#d9dce3'); c.save(); circ(c,0,.04,.36); c.clip(); const R=rng(4); for(let y=-.34;y<.42;y+=.07) for(let x=-.36;x<.38;x+=.07){ c.fillStyle=`hsl(${220+R()*60},${10+R()*25}%,${70+R()*28}%)`; c.fillRect(x,y,.065,.065); } c.restore();
     PP(c,1,()=>circ(c,0,.04,.36),null); c.strokeStyle=SL; c.lineWidth=.016; c.beginPath(); c.moveTo(0,-.32); c.lineTo(0,-.46); c.stroke(); c.fillStyle='#fff'; sparkleP(c,.24,-.18,.07); c.fill(); },
   cheers:c=>{ for(const [x,r] of [[-.12,-.25],[.12,.25]]){ c.save(); c.translate(x,.1); c.rotate(r); for(const pass of [0,1]){ PP(c,pass,()=>{ c.beginPath(); c.moveTo(-.1,-.36); c.lineTo(.1,-.36); c.quadraticCurveTo(.1,-.04,0,-.02); c.quadraticCurveTo(-.1,-.04,-.1,-.36); c.closePath(); },'#fbeec7');
@@ -2568,6 +2568,7 @@ Object.assign(ART_SETS.festival,{
 });
 }
 
+{ const seen={}; for(const [set,obj] of Object.entries(ART_SETS)) for(const k of Object.keys(obj)){ if(seen[k]) console.warn('duplicate sticker name',k,seen[k],set); else seen[k]=set; } }
 const ART = Object.assign({}, ...Object.values(ART_SETS));
 const artIcons={};
 function artIcon(k){ if(artIcons[k]) return artIcons[k]; const cv=document.createElement('canvas'); cv.width=cv.height=112; const c=cv.getContext('2d');
