@@ -2807,7 +2807,11 @@ function dims(F){ F=F||curFrame(); const L=LAYOUTS[state.layout];
 function drawPhotoObj(c,o,imgs){ const S=SHAPES.find(x=>x.id===o.style)||SHAPES[0], k=o.size/CELL_W;
   c.save(); c.translate(o.x,o.y); c.rotate(o.rot); c.scale(k,k); S.draw(c,(imgs||ed.proc)[o.i]||null,-CELL_W/2,-CELL_H/2,CELL_W,CELL_H,o.i); c.restore(); }
 function drawCollageBase(c,o){
-  const {F,W,H}=o; if(F.top||F.left) fill(c,W,H,'#f7f1e8'); else F.bg(c,W,H,0);
+  const {F,W,H}=o; const m0=PAD*1.4, av=[{x:0,y:H-m0-44,w:m0+230,h:m0+44},{x:W-m0-200,y:H-m0-44,w:m0+200,h:m0+44}];
+  // keep background decorations off the caption band
+  if(o.title){ c.save(); c.font=fontCSS(o.titleFont,58); const tw=Math.min(W-m0*6,c.measureText(o.title).width); av.push({x:W/2-tw/2-24,y:H-m0-(o.subtitle?34:6)-44,w:tw+48,h:o.subtitle?120:88}); c.restore(); }
+  else if(o.subtitle) av.push({x:W*.25,y:H-m0-20,w:W*.5,h:50});
+  DECOR_AVOID=av; if(F.top||F.left) fill(c,W,H,'#f7f1e8'); else F.bg(c,W,H,0); DECOR_AVOID=[];
   if(o.photos) for(const ph of o.photos) drawPhotoObj(c,ph,o.imgs);
   const m=PAD*1.4;
   if(o.title){ c.save(); let fs=58; c.font=fontCSS(o.titleFont,fs); while(c.measureText(o.title).width>W-m*6 && fs>28){ fs-=2; c.font=fontCSS(o.titleFont,fs); }
