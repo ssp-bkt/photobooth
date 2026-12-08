@@ -216,6 +216,7 @@ dialog#vidDlg::backdrop{background:rgba(16,14,20,.6);-webkit-backdrop-filter:blu
 .inkpick .sw.custom input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
 .fdot{width:15px;height:15px;border-radius:50%;background:linear-gradient(135deg,#ffb4c6,#ffd7a8 45%,#a9c9ff)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--chip);border-radius:12px;padding:3px;gap:3px}
+.seg.dim{opacity:.55}
 .seg button{border:0;background:transparent;border-radius:9px;padding:8px 4px;font-size:13.5px;color:var(--muted)}
 .seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08);font-weight:600}
 .switch{display:flex;align-items:center;justify-content:space-between;font-size:14px;cursor:pointer;user-select:none;padding:4px 0;gap:12px}
@@ -453,6 +454,7 @@ dialog#maker::backdrop,dialog#printer::backdrop{background:rgba(20,16,24,.45);-w
     <div class="card side">
       <div class="panels">
         <div class="sec"><div class="label">เลือกช่อง</div><div class="layouts" id="layoutCards"></div></div>
+        <div class="sec" id="burstSec"><div class="label">เมื่อตั้งเวลานับถอยหลัง</div><div class="seg" id="burstSeg"></div><div class="hint" id="burstHint" style="margin-top:6px"></div></div>
         <div class="sec"><label class="switch">กลับด้านแบบกระจก<input type="checkbox" id="mirror" checked></label></div>
         <div class="hint">ถ่ายรูปก่อน แล้วค่อยแต่ง ใส่ฟิลเตอร์ กรอบ และสติ๊กเกอร์ในหน้าถัดไป</div>
       </div>
@@ -754,7 +756,7 @@ const MEME_TEMPLATES = [
 ];
 
 /* ================= STATE ================= */
-const state = {layout:'strip4', filter:'normal', timer:3, mirror:true, facing:'user', camId:(()=>{ try{ return localStorage.getItem('cc-camid')||''; }catch(e){ return ''; } })(), shots:[], clips:[], crops:[], busy:false, cancel:false};
+const state = {layout:'strip4', filter:'normal', timer:3, burst:(()=>{ try{ return localStorage.getItem('cc-burst')==='each'?'each':'auto'; }catch(e){ return 'auto'; } })(), mirror:true, facing:'user', camId:(()=>{ try{ return localStorage.getItem('cc-camid')||''; }catch(e){ return ''; } })(), shots:[], clips:[], crops:[], busy:false, cancel:false};
 const ed = {
   frame:'white', shape:'round', frameCat:'ทั้งหมด', dateFmt:'num', title:'', titleFont:'script', titleInk:'', subtitle:'', logo:null,
   objects:[], strokes:[], sel:null, tab:'color', adj:null, proc:[], cropSel:0, cellShapes:[], shapeTarget:'all',
@@ -818,8 +820,11 @@ function buildBoothUI(){
   }
   seg($('#viewSeg'), [['cam','กล้องเต็ม'],['slots','ดูในช่อง']], viewMode, k=>{ viewMode=k; try{ localStorage.setItem('cc-view',k); }catch(e){} });
   const tLabel=()=>{ $('#camTimerText').textContent=state.timer?`${state.timer} วิ`:'ไม่ตั้ง'; $('#camTimer').classList.toggle('off',!state.timer); };
-  $('#camTimer').onclick=e=>{ e.stopPropagation(); if(state.busy) return; const i=TIMERS.indexOf(state.timer); state.timer=TIMERS[(i+1)%TIMERS.length]; tLabel(); renderSummary(); renderLive(); toast(state.timer?`นับถอยหลัง ${state.timer} วินาที ถ่ายต่อกันอัตโนมัติ`:'ไม่ตั้งเวลา — กดถ่ายทีละรูป'); };
+  $('#camTimer').onclick=e=>{ e.stopPropagation(); if(state.busy) return; const i=TIMERS.indexOf(state.timer); state.timer=TIMERS[(i+1)%TIMERS.length]; tLabel(); renderSummary(); renderLive(); toast(state.timer?(state.burst==='each'?`นับถอยหลัง ${state.timer} วินาที กดถ่ายทีละช็อต`:`นับถอยหลัง ${state.timer} วินาที ถ่ายต่อกันอัตโนมัติ`):'ไม่ตั้งเวลา — กดถ่ายทีละรูป'); burstUI(); };
   tLabel();
+  const burstUI=()=>{ $('#burstHint').textContent = !state.timer ? 'ตอนนี้ไม่ได้ตั้งเวลา กดปุ่มถ่ายทีละรูปอยู่แล้ว' : state.burst==='each' ? 'กดปุ่มถ่าย นับถอยหลัง ถ่าย 1 รูป แล้วรอกดรูปถัดไป' : 'กดปุ่มถ่ายครั้งเดียว นับถอยหลังแล้วถ่ายต่อกันจนครบ'; $('#burstSeg').classList.toggle('dim',!state.timer); };
+  seg($('#burstSeg'), [['auto','ถ่ายต่อกันอัตโนมัติ'],['each','กดทีละช็อต']], state.burst, k=>{ if(state.busy) return; state.burst=k; try{ localStorage.setItem('cc-burst',k); }catch(e){} if(state.shots.length && k==='auto'){ state.shots=[]; state.clips=[]; state.crops=[]; } burstUI(); renderSummary(); renderLive(); });
+  burstUI();
   $('#mirror').onchange=e=>{ state.mirror=e.target.checked; video.classList.toggle('mirror',state.mirror); $('#livefx').classList.toggle('mirror',state.mirror); };
   const bf=$('#boothFilters'); FILTER_GROUPS.forEach(g=>{ for(const [k,[name,,,grp]] of Object.entries(FILTERS)){ if(grp!==g) continue;
     const b=document.createElement('button'); b.className='bft'+(k===state.filter?' on':''); b.dataset.k=k; b.innerHTML=`<canvas width="136" height="102"></canvas><span>${name}</span>`;
@@ -831,7 +836,7 @@ function buildBoothUI(){
 }
 function renderSummary(){
   const L=LAYOUTS[state.layout];
-  phraseSet($('#summary'),`${L.name} · ฟิลเตอร์ ${FILTERS[state.filter][0]} · ${state.timer?`นับถอยหลัง ${state.timer} วิ ถ่ายต่อกันอัตโนมัติ`:'ไม่ตั้งเวลา กดถ่ายทีละรูป'} · ถ่ายเสร็จค่อยแต่ง`);
+  phraseSet($('#summary'),`${L.name} · ฟิลเตอร์ ${FILTERS[state.filter][0]} · ${state.timer?`นับถอยหลัง ${state.timer} วิ ${state.burst==='each'?'กดถ่ายทีละช็อต':'ถ่ายต่อกันอัตโนมัติ'}`:'ไม่ตั้งเวลา กดถ่ายทีละรูป'} · ถ่ายเสร็จค่อยแต่ง`);
 }
 
 function renderLive(){
@@ -844,8 +849,8 @@ function renderLive(){
     else d.textContent=i+1;
     lp.appendChild(d);
   }
-  $('#lpText').innerHTML=`<b>${L.name} · ${n} ช็อต</b>${state.shots.length ? `ถ่ายแล้ว ${state.shots.length} / ${n}` : (n===1?'ถ่ายรูปเดียวแล้วไปแต่งต่อ':state.timer?'ระบบจะถ่ายต่อกันจนครบอัตโนมัติ':'กดปุ่มถ่ายทีละรูปจนครบ')}`;
-  if(!state.busy) $('#shootText').textContent = (!state.timer && n>1) ? `ถ่ายรูปที่ ${Math.min(state.shots.length+1,n)} / ${n}` : 'เริ่มถ่าย';
+  $('#lpText').innerHTML=`<b>${L.name} · ${n} ช็อต</b>${state.shots.length ? `ถ่ายแล้ว ${state.shots.length} / ${n}` : (n===1?'ถ่ายรูปเดียวแล้วไปแต่งต่อ':state.timer&&state.burst!=='each'?'ระบบจะถ่ายต่อกันจนครบอัตโนมัติ':state.timer?'กดปุ่มถ่าย นับถอยหลังทีละช็อตจนครบ':'กดปุ่มถ่ายทีละรูปจนครบ')}`;
+  if(!state.busy) $('#shootText').textContent = ((!state.timer || state.burst==='each') && n>1) ? `ถ่ายรูปที่ ${Math.min(state.shots.length+1,n)} / ${n}` : 'เริ่มถ่าย';
 }
 
 async function startCam(){
@@ -993,6 +998,19 @@ async function shoot(){
     const fl=$('#flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); shutterSound();
     state.shots.push(grab(video, video.videoWidth, video.videoHeight, state.mirror)); state.clips[state.shots.length-1]=takeClip(); renderLive();
     if(state.shots.length>=n){ tally('shots'); state.busy=true; await sleep(600); state.busy=false; openEditor(); }
+    return;
+  }
+  if(state.burst==='each'){ // countdown, one photo, then wait for the next press; editor opens when every slot is filled
+    audio(); const n=shotCount(); if(state.shots.length>=n){ state.shots=[]; state.clips=[]; state.crops=[]; }
+    state.busy=true; state.cancel=false; setShootUI(true); const pill=$('#pill'), cnt=$('#count'); pill.hidden=false; pill.textContent=`${state.shots.length+1} / ${n}`;
+    let ok=true; for(let t=state.timer;t>0;t--){ cnt.textContent=t; cnt.classList.remove('pop'); void cnt.offsetWidth; cnt.classList.add('pop'); beep(t===1); if(!await wait(1000)){ ok=false; break; } }
+    cnt.textContent='';
+    if(ok){ const fl=$('#flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); shutterSound();
+      state.shots.push(grab(video, video.videoWidth, video.videoHeight, state.mirror)); state.clips[state.shots.length-1]=takeClip(); }
+    pill.hidden=true; state.cancel=false; state.busy=false; setShootUI(false); renderLive();
+    if(!ok){ toast('ยกเลิกช็อตนี้แล้ว รูปที่ถ่ายไว้ยังอยู่'); return; }
+    if(state.shots.length>=n){ tally('shots'); state.busy=true; await sleep(600); state.busy=false; openEditor(); }
+    else toast(`ได้รูปที่ ${state.shots.length} แล้ว กดถ่ายรูปถัดไปได้เลย`);
     return;
   }
   audio(); state.busy=true; state.cancel=false; setShootUI(true); state.shots=[]; state.clips=[]; state.crops=[]; renderLive();
