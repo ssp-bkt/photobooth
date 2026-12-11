@@ -11,6 +11,7 @@ Third-party components keep their own licenses:
   Cherry Bomb One, Fredoka, Sniglet, Orbitron, Space Mono, Chakra Petch: SIL Open Font License 1.1;
   Special Elite: Apache License 2.0
 - qrcode-generator by Kazuhiko Arase (loaded from jsDelivr): MIT License
+- mp4-muxer by Vanilagy (vendor/mp4-muxer.js): MIT License, see vendor/mp4-muxer.LICENSE
 - "QR Code" is a registered trademark of DENSO WAVE INCORPORATED
 
 ---

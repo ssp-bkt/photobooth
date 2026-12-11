@@ -3796,9 +3796,22 @@ const hasClips=()=>state.clips.some(Boolean);
 
 /* ---- looping video: every camera slot plays its clip forwards then backwards, with the frame, stickers and filters ---- */
 function pickVideoType(){ if(!window.MediaRecorder) return null; for(const t of ['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm']) if(MediaRecorder.isTypeSupported(t)) return t; return null; }
+// a standard (non-fragmented, moov-first) H.264 MP4 so chat apps like LINE show it as a playable video, not a file
+let muxLib=null;
+function loadMuxer(){ if(window.Mp4Muxer) return Promise.resolve(true); return muxLib||(muxLib=new Promise(r=>{ const s=document.createElement('script'); s.src='vendor/mp4-muxer.js?v=1'; s.onload=()=>r(!!window.Mp4Muxer); s.onerror=()=>{ muxLib=null; r(false); }; document.head.appendChild(s); })); }
+async function encodeMp4(seq,total,fps,W,H,onProg){
+  if(!window.VideoEncoder||!window.VideoFrame) return null;
+  let cfg=null; for(const codec of ['avc1.4d0028','avc1.640028','avc1.42002a','avc1.42001f']){ const c={codec,width:W,height:H,bitrate:6e6,framerate:fps,avc:{format:'avc'}}; try{ if((await VideoEncoder.isConfigSupported(c)).supported){ cfg=c; break; } }catch(e){} }
+  if(!cfg || !(await loadMuxer())) return null;
+  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(), video:{codec:'avc',width:W,height:H,frameRate:fps}, fastStart:'in-memory'});
+  let err=null; const enc=new VideoEncoder({output:(ch,meta)=>muxer.addVideoChunk(ch,meta), error:e=>{ err=e; }}); enc.configure(cfg);
+  const dur=1e6/fps;
+  for(let i=0;i<total && !err;i++){ const fr=new VideoFrame(seq[i%seq.length],{timestamp:Math.round(i*dur),duration:Math.round(dur)}); enc.encode(fr,{keyFrame:i%(fps*2)===0}); fr.close();
+    while(enc.encodeQueueSize>6) await sleep(5); if(i%6===0){ if(onProg) onProg(i/total); await sleep(0); } }
+  await enc.flush(); enc.close(); if(err) throw err; muxer.finalize(); return new Blob([muxer.target.buffer],{type:'video/mp4'}); }
 let liveVid=null;
 async function makeLiveVideo(){
-  const type=pickVideoType(); if(!type){ toast('เบราว์เซอร์นี้สร้างวิดีโอไม่ได้ ลองเปิดด้วย Chrome หรือ Safari'); return; }
+  const type=pickVideoType(); if(!type && !window.VideoEncoder){ toast('เบราว์เซอร์นี้สร้างวิดีโอไม่ได้ ลองเปิดด้วย Chrome หรือ Safari'); return; }
   if(!hasClips()){ toast('ภาพเคลื่อนไหวใช้ได้กับรูปที่ถ่ายจากกล้องเท่านั้น'); return; }
   const btn=$('#liveBtn'), label=btn.innerHTML; btn.disabled=true;
   const keepProc=ed.proc, keepSel=ed.sel, keepTab=ed.tab, d=dims();
@@ -3812,6 +3825,9 @@ async function makeLiveVideo(){
       render(); const c=document.createElement('canvas'); c.width=OW; c.height=OH; const x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(stage,0,0,OW,OH); frames.push(c); }
   } finally { ed.proc=keepProc; ed.sel=keepSel; ed.tab=keepTab; render(); }
   const seq=frames.concat(frames.slice(1,-1).reverse()), loops=3, fps=12;
+  let mp4=null; try{ mp4=await encodeMp4(seq,seq.length*loops,fps,OW,OH,p=>btn.textContent=`กำลังสร้างวิดีโอ ${Math.round(p*100)}%`); }catch(e){ console.warn('mp4 encode failed, using recorder',e); mp4=null; }
+  if(mp4 && mp4.size){ btn.innerHTML=label; btn.disabled=false; return showLiveVideo(mp4,'mp4'); }
+  if(!type){ btn.innerHTML=label; btn.disabled=false; toast('สร้างวิดีโอไม่สำเร็จ ลองใหม่อีกครั้ง'); return; }
   const out=document.createElement('canvas'); out.width=OW; out.height=OH; const ox=out.getContext('2d'); ox.drawImage(frames[0],0,0);
   const st=out.captureStream(fps), rec=new MediaRecorder(st,{mimeType:type, videoBitsPerSecond:8e6}), chunks=[];
   rec.ondataavailable=e=>{ if(e.data && e.data.size) chunks.push(e.data); };
@@ -3822,7 +3838,9 @@ async function makeLiveVideo(){
   await sleep(120); rec.stop(); await done; st.getTracks().forEach(t=>t.stop());
   btn.innerHTML=label; btn.disabled=false;
   const blob=new Blob(chunks,{type:type.split(';')[0]}); if(!blob.size){ toast('สร้างวิดีโอไม่สำเร็จ ลองใหม่อีกครั้ง'); return; }
-  liveVid={blob, ext:type.includes('mp4')?'mp4':'webm'}; const v=$('#vidPlayer'); if(v.src) URL.revokeObjectURL(v.src); v.src=URL.createObjectURL(blob);
+  showLiveVideo(blob, type.includes('mp4')?'mp4':'webm'); }
+function showLiveVideo(blob,ext){
+  liveVid={blob, ext}; const v=$('#vidPlayer'); if(v.src) URL.revokeObjectURL(v.src); v.src=URL.createObjectURL(blob);
   $('#vidDlg').showModal(); v.play().catch(()=>{});
 }
 async function saveLiveVideo(){ if(!liveVid) return; saveBlob(liveVid.blob, fileName().replace('.png','-live.'+liveVid.ext)); toast('เซฟวิดีโอแล้ว'); tally('videos'); }
