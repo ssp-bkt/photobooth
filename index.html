@@ -181,6 +181,22 @@ dialog#zoom::backdrop{background:rgba(16,14,20,.92)}
 @media (max-width:920px){.adjpop{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-height:55vh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
 .btn.live{background:linear-gradient(90deg,#ffd6e6,#e3dcff,#d6f0ff);border-color:transparent;color:#2a2233;font-weight:600}
 .btn.live:disabled{opacity:.75}
+.cplink{display:block;width:100%;margin:0 0 10px;padding:9px 10px;border:1px solid rgba(255,255,255,.22);border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.cplink b{display:block;font-weight:600}.cplink span{opacity:.7;font-size:12px}
+dialog#phoneDlg{border:0;padding:22px;border-radius:24px;background:var(--surface);color:var(--ink);width:min(400px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);box-shadow:0 30px 80px rgba(0,0,0,.35);text-align:center}
+dialog#phoneDlg::backdrop{background:rgba(16,14,20,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#phoneDlg h3{margin:0 0 4px;font-size:18px}#phoneDlg .sub{margin:0 0 14px;font-size:13px;opacity:.7;line-height:1.5}
+#phoneQR{display:flex;justify-content:center;min-height:200px;align-items:center}#phoneQR canvas{width:200px;height:200px;border-radius:12px}
+#phoneStat{margin:12px 0 4px;font-size:14px;font-weight:600}#phoneLinkTxt{font-size:11px;opacity:.55;word-break:break-all;margin:0 0 12px}
+#phoneDlg ol{text-align:left;font-size:13px;line-height:1.6;margin:0 0 14px;padding-left:20px;opacity:.85}
+#phoneDlg .row{justify-content:center}
+#phoneCam{position:fixed;inset:0;z-index:100;background:#0e0e10;color:#fff;display:flex;flex-direction:column}
+#phoneCam video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}#phoneCam video.mirror{transform:scaleX(-1)}
+#phoneCam .pcbar{padding:12px 16px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:center}
+#pcStat{font-size:15px;font-weight:600;text-align:center;line-height:1.45}#pcTip{font-size:12px;opacity:.65;text-align:center;line-height:1.5}
+#phoneCam .pcrow{display:flex;gap:10px;justify-content:center;width:100%}
+#phoneCam button{border:0;border-radius:99px;padding:13px 20px;font:inherit;font-size:15px;font-weight:600;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
+#phoneCam button.go{background:#fff;color:#161616}
 dialog#vidDlg{border:0;padding:0;border-radius:24px;background:var(--surface);color:var(--ink);width:min(420px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);box-shadow:0 30px 80px rgba(0,0,0,.35)}
 dialog#vidDlg::backdrop{background:rgba(16,14,20,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .vidin{padding:16px;display:flex;flex-direction:column;gap:12px;align-items:center}
@@ -399,6 +415,15 @@ dialog#maker::backdrop,dialog#printer::backdrop{background:rgba(20,16,24,.45);-w
 </style>
 </head>
 <body>
+<dialog id="phoneDlg" aria-label="ใช้มือถือเป็นกล้อง">
+  <h3>ใช้มือถือเป็นกล้อง</h3>
+  <p class="sub">ภาพจากกล้องมือถือจะมาขึ้นที่หน้าถ่ายรูปบนเครื่องนี้</p>
+  <div id="phoneQR"></div>
+  <div id="phoneStat">กำลังเตรียม…</div>
+  <div id="phoneLinkTxt"></div>
+  <ol><li>เปิดกล้องมือถือ สแกน QR นี้ แล้วกดเปิดลิงก์</li><li>กด “เริ่มใช้เป็นกล้อง” แล้วอนุญาตให้ใช้กล้อง</li><li>ตั้งมือถือไว้ เปิดหน้าจอค้างไว้ และเสียบสายชาร์จ</li></ol>
+  <div class="row"><button class="btn" id="phoneDlgClose">ปิด</button><button class="btn" id="phoneStop" hidden>เลิกใช้มือถือ</button></div>
+</dialog>
 <dialog id="vidDlg" aria-label="วิดีโอวนลูป">
   <div class="vidin"><video id="vidPlayer" muted loop playsinline autoplay></video>
     <div class="row vidrow"><button class="btn" id="vidClose">ปิด</button><button class="btn" id="vidShare">แชร์</button><button class="btn dark" id="vidSave">เซฟวิดีโอ</button></div></div>
@@ -437,11 +462,12 @@ dialog#maker::backdrop,dialog#printer::backdrop{background:rgba(20,16,24,.45);-w
           <div id="camMsgText">กำลังเปิดกล้อง… กด “อนุญาต” ให้เว็บใช้กล้อง</div>
           <select id="camMsgSel" hidden aria-label="เลือกกล้อง"></select>
           <button class="btn dark" id="retryCam">เปิดกล้องอีกครั้ง</button>
+          <button class="btn" id="phoneCamBtn2">ใช้มือถือเป็นกล้องแทน</button>
         </div>
         <div class="pill" id="pill" hidden></div>
         <button class="camflip" id="camFlip" hidden aria-label="สลับกล้อง" title="สลับกล้อง">⟲</button>
         <button class="camset" id="camSetBtn" aria-label="ตั้งค่ากล้อง โฟกัส ซูม ความสว่าง" title="ตั้งค่ากล้อง"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
-        <div class="campanel" id="camPanel" hidden><h4>ตั้งค่ากล้อง<button type="button" id="camReset">ค่าเริ่มต้น</button></h4><div id="camSelRow" hidden><label for="camSelect">กล้องที่ใช้</label><select id="camSelect" aria-label="เลือกกล้อง"></select></div><div id="camPanelBody"></div></div>
+        <div class="campanel" id="camPanel" hidden><h4>ตั้งค่ากล้อง<button type="button" id="camReset">ค่าเริ่มต้น</button></h4><button type="button" class="cplink" id="phoneCamBtn"><b>ใช้มือถือเป็นกล้อง</b><span>สแกน QR ด้วย iPhone หรือ Android</span></button><div id="camSelRow" hidden><label for="camSelect">กล้องที่ใช้</label><select id="camSelect" aria-label="เลือกกล้อง"></select></div><div id="camPanelBody"></div></div>
         <div class="count" id="count"></div>
         <div class="flash" id="flash"></div>
         <div class="camhint" id="camHint">แตะจอ หรือกด Space เพื่อถ่าย</div>
@@ -860,6 +886,7 @@ function renderLive(){
 }
 
 async function startCam(){
+  if(phoneLink && phoneLink.remote && stream && stream.getVideoTracks().some(t=>t.readyState==='live')){ video.srcObject=stream; video.play().catch(()=>{}); $('#camMsg').hidden=true; return; }
   $('#camMsg').hidden=false; $('#camMsgText').textContent='กำลังเปิดกล้อง… กด “อนุญาต” ให้เว็บใช้กล้อง';
   if(!navigator.mediaDevices?.getUserMedia){ camFail('เบราว์เซอร์นี้เปิดกล้องไม่ได้ ลองอัปโหลดรูปแทนนะ'); return; }
   try{
@@ -893,7 +920,7 @@ async function refreshCamLists(){ const vids=await listCams(), real=vids.filter(
   for(const sel of [$('#camSelect'),$('#camMsgSel')]){ sel.innerHTML=''; real.forEach((d,i)=>sel.appendChild(new Option(camName(d,i),d.deviceId))); if(cur && real.some(d=>d.deviceId===cur)) sel.value=cur; }
   $('#camSelRow').hidden=!real.length; $('#camMsgSel').hidden=!real.length; $('#camFlip').hidden=real.length<2;
   return real; }
-function useCam(id){ if(!id) return; state.camId=id; try{ localStorage.setItem('cc-camid',id); }catch(e){} startCam(); }
+function useCam(id){ if(!id) return; leavePhone(); state.camId=id; try{ localStorage.setItem('cc-camid',id); }catch(e){} startCam(); }
 // plugging a camera in while the page is open: list it, and switch to it (a booth usually wants the camera that was just connected)
 navigator.mediaDevices?.addEventListener?.('devicechange',async()=>{ const before=knownCams, vids=await refreshCamLists(); knownCams=vids.map(d=>d.deviceId);
   if(!before || state.busy || $('#booth').hidden) return; const added=vids.find(d=>!before.includes(d.deviceId));
@@ -912,6 +939,8 @@ function buildCamPanel(){
   refreshCamLists();
   const hint=txt=>{ const p=document.createElement('p'); p.className='cphint'; p.textContent=txt; box.appendChild(p); };
   const kind=(title,sub)=>{ const d=document.createElement('div'); d.className='cpkind'; d.innerHTML='<b></b><span></span>'; d.querySelector('b').textContent=title; d.querySelector('span').textContent=sub; box.prepend(d); };
+  $('#phoneCamBtn').innerHTML=phoneLink&&phoneLink.remote?'<b>กลับไปใช้กล้องเครื่องนี้</b><span>ตอนนี้ใช้กล้องมือถืออยู่</span>':'<b>ใช้มือถือเป็นกล้อง</b><span>สแกน QR ด้วย iPhone หรือ Android</span>';
+  if(phoneLink&&phoneLink.remote){ hint('กำลังใช้กล้องมือถือ — ถ้าภาพไม่ชัด แตะหน้าจอมือถือตรงจุดที่ต้องการให้ชัด แล้วอย่าขยับมือถือ'); return; }
   if(!t){ hint('เปิดกล้องก่อน แล้วค่อยปรับตรงนี้'); return; }
   const dev=camDevice();
   if(!t.getCapabilities){ kind(dev==='ios'?'กล้อง iPhone / iPad':dev==='mobile'?'กล้องมือถือ':'กล้องคอมพิวเตอร์', 'เบราว์เซอร์นี้ไม่ให้เว็บปรับกล้อง กล้องจะโฟกัสและปรับแสงเองอัตโนมัติ ถ่ายได้ตามปกติ');
@@ -969,7 +998,8 @@ async function resetCam(){ const t=camTrack(); if(!t||!t.getCapabilities) return
   if(!(await camApply(o))) for(const [k,v] of Object.entries(o)) await camApply({[k]:v});
   buildCamPanel(); toast('กลับเป็นค่าเริ่มต้นแล้ว'); }
 function camFail(msg){ stream=null; $('#camMsg').hidden=false; $('#camMsgText').textContent=msg; }
-function stopCam(){ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } video.srcObject=null; }
+function stopCam(){ if(phoneLink && phoneLink.remote){ video.srcObject=null; return; } // keep the phone's stream alive for the next shoot
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } video.srcObject=null; }
 
 // keep the whole raw frame (any aspect ratio); cropping + colour are applied later in the editor
 function grab(src, sw, sh, mirror, overlay){
@@ -1055,7 +1085,7 @@ async function shoot(){
   tally('shots'); await sleep(500); openEditor();
 }
 async function flipCam(){
-  if(state.busy) return;
+  if(state.busy) return; leavePhone();
   if(camDevice()==='desktop'){ const vids=(await listCams()).filter(d=>d.deviceId); if(vids.length<2) return; const t=camTrack(), cur=(t&&t.getSettings&&t.getSettings().deviceId)||state.camId;
     const i=vids.findIndex(d=>d.deviceId===cur), nx=(i+1)%vids.length; toast('ใช้กล้อง: '+camName(vids[nx],nx)); useCam(vids[nx].deviceId); return; }
   state.camId=''; try{ localStorage.removeItem('cc-camid'); }catch(e){}
@@ -3922,10 +3952,84 @@ document.addEventListener('keydown', e=>{
   if(e.code==='Space' || (e.key==='Enter' && !onBtn)){ e.preventDefault(); if(!state.busy) shoot(); }
   if(e.key==='Escape' && state.busy) state.cancel=true;
 });
+/* ---- phone as camera: the booth shows a QR, the phone opens ?phonecam=<id> and streams its camera here over WebRTC (PeerJS, vendored) ---- */
+var phoneLink={peer:null,call:null,conn:null,remote:false,tries:0};
+const PHONE_CAM=new URLSearchParams(location.search).get('phonecam');
+let peerLib=null;
+function loadPeer(){ if(window.Peer) return Promise.resolve(true); return peerLib||(peerLib=new Promise(r=>{ const sc=document.createElement('script'); sc.src='vendor/peerjs.min.js?v=1'; sc.onload=()=>r(!!window.Peer); sc.onerror=()=>{ peerLib=null; r(false); }; document.head.appendChild(sc); })); }
+function phoneId(){ let id=''; try{ id=localStorage.getItem('cc-phonecam')||''; }catch(e){} if(!/^[a-z0-9]{10}$/.test(id)){ id=Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join(''); try{ localStorage.setItem('cc-phonecam',id); }catch(e){} } return id; }
+const peerName=id=>'chaechae-cam-'+id;
+const phoneStat=t=>{ $('#phoneStat').textContent=t; };
+function setBoothMirror(on){ state.mirror=on; $('#mirror').checked=on; video.classList.toggle('mirror',on); $('#livefx').classList.toggle('mirror',on); }
+async function openPhoneCam(){
+  if(phoneLink.remote){ leavePhone(); startCam(); toast('กลับมาใช้กล้องเครื่องนี้แล้ว'); if(!$('#camPanel').hidden) buildCamPanel(); return; }
+  const dlg=$('#phoneDlg'); if(!dlg.open) dlg.showModal(); $('#phoneStop').hidden=true;
+  const id=phoneId(), url=location.origin+location.pathname+'?phonecam='+id; $('#phoneLinkTxt').textContent=url;
+  qrCanvas(url,6).then(cv=>{ const q=$('#phoneQR'); q.innerHTML=''; q.appendChild(cv); }).catch(()=>{ $('#phoneQR').textContent='สร้าง QR ไม่ได้ — พิมพ์ลิงก์ด้านล่างในมือถือแทน'; });
+  phoneStat('กำลังเตรียม…'); if(!(await loadPeer())){ phoneStat('โหลดระบบเชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'); return; }
+  if(!phoneLink.peer || phoneLink.peer.destroyed) boothPeer(id); else if(phoneLink.peer.open) phoneStat('รอมือถือสแกน QR…');
+}
+function boothPeer(id){
+  const p=new Peer(peerName(id),{debug:0}); phoneLink.peer=p;
+  p.on('open',()=>{ phoneLink.tries=0; phoneStat('รอมือถือสแกน QR…'); });
+  p.on('disconnected',()=>{ if(!p.destroyed) setTimeout(()=>{ try{ p.reconnect(); }catch(e){} },1500); });
+  p.on('error',e=>{ if(e.type==='unavailable-id' && phoneLink.tries++<6){ phoneStat('กำลังเชื่อมต่อ… (มีหน้าเว็บนี้เปิดอยู่อีกแท็บหรือเปล่า)'); p.destroy(); setTimeout(()=>{ if(phoneLink.peer===p) boothPeer(id); },3000); }
+    else if(e.type!=='peer-unavailable') phoneStat('เชื่อมต่อไม่ได้ ('+e.type+') ลองปิดแล้วเปิดใหม่'); });
+  p.on('connection',conn=>{ phoneLink.conn=conn; conn.on('data',d=>{ if(!d||typeof d!=='object') return; if(d.facing) setBoothMirror(d.facing==='user'); if(d.shoot && phoneLink.remote && !state.busy && !$('#booth').hidden) shootFull(); }); });
+  p.on('call',call=>{ call.answer(); call.on('stream',rs=>useRemote(rs,call)); call.on('close',()=>remoteGone(call));
+    const pc=call.peerConnection; if(pc) pc.addEventListener('iceconnectionstatechange',()=>{ const st=pc.iceConnectionState; if(st==='failed'||st==='closed') remoteGone(call); else if(st==='disconnected') setTimeout(()=>{ if(pc.iceConnectionState==='disconnected') remoteGone(call); },5000); }); });
+}
+function useRemote(rs,call){
+  if(phoneLink.call && phoneLink.call!==call){ try{ phoneLink.call.close(); }catch(e){} }
+  phoneLink.call=call; if(stream && !phoneLink.remote) stream.getTracks().forEach(t=>t.stop());
+  phoneLink.remote=true; stream=rs; video.srcObject=rs; video.play().catch(()=>{}); $('#camMsg').hidden=true; $('#camFlip').hidden=true;
+  if($('#phoneDlg').open) $('#phoneDlg').close(); toast('เชื่อมกล้องมือถือแล้ว'); if(!$('#camPanel').hidden) buildCamPanel();
+}
+function remoteGone(call){ if(call!==phoneLink.call) return; phoneLink.call=null; if(!phoneLink.remote) return;
+  phoneLink.remote=false; stream=null; toast('กล้องมือถือหลุด ใช้กล้องเครื่องนี้ไปก่อน — มือถือจะต่อกลับมาเองถ้าหน้าเว็บยังเปิดอยู่'); startCam(); if(!$('#camPanel').hidden) buildCamPanel(); }
+function leavePhone(){ const was=phoneLink.remote; phoneLink.remote=false; const c=phoneLink.call; phoneLink.call=null; if(c){ try{ c.close(); }catch(e){} }
+  if(phoneLink.peer){ try{ phoneLink.peer.destroy(); }catch(e){} phoneLink.peer=null; } if(was) stream=null; }
+$('#phoneCamBtn').onclick=e=>{ e.stopPropagation(); openPhoneCam(); };
+$('#phoneCamBtn2').onclick=e=>{ e.stopPropagation(); openPhoneCam(); };
+$('#phoneDlgClose').onclick=()=>$('#phoneDlg').close();
+
+// ---- the phone side ----
+async function phoneCamMode(){
+  document.title='chaechae · กล้องมือถือ';
+  const box=document.createElement('div'); box.id='phoneCam';
+  box.innerHTML='<video playsinline muted autoplay></video><div class="pcbar"><div id="pcStat">ใช้มือถือเครื่องนี้เป็นกล้องให้ chaechae บนคอมหรือ iPad</div><div id="pcTip">เปิดหน้านี้ค้างไว้ ห้ามล็อกจอ และเสียบสายชาร์จไว้</div><div class="pcrow"><button class="go" id="pcStart">เริ่มใช้เป็นกล้อง</button></div><div class="pcrow" id="pcCtl" hidden><button id="pcFlip">สลับกล้องหน้า/หลัง</button><button class="go" id="pcShoot">กดถ่าย</button></div></div>';
+  document.body.appendChild(box); document.body.style.overflow='hidden';
+  const v=box.querySelector('video'), stat=t=>{ $('#pcStat').textContent=t; };
+  let facing='environment', local=null, peer=null, call=null, conn=null, lock=null, retry=null;
+  const getCam=async()=>{ for(const vc of [{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1440},frameRate:{ideal:30}},{facingMode:{ideal:facing}}]){ try{ return await navigator.mediaDevices.getUserMedia({video:vc,audio:false}); }catch(e){ if(/NotAllowed|Security/.test(e.name)) throw e; } } throw new Error('nocam'); };
+  const wake=async()=>{ try{ if(navigator.wakeLock && document.visibilityState==='visible') lock=await navigator.wakeLock.request('screen'); }catch(e){} };
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') wake(); });
+  const tune=()=>{ const pc=call&&call.peerConnection; if(!pc) return; pc.getSenders().forEach(sd=>{ if(!sd.track||sd.track.kind!=='video') return; sd.track.contentHint='detail';
+      try{ const prm=sd.getParameters(); prm.degradationPreference='maintain-resolution'; if(!prm.encodings||!prm.encodings.length) prm.encodings=[{}]; prm.encodings[0].maxBitrate=8000000; sd.setParameters(prm).catch(()=>{}); }catch(e){} }); };
+  const again=(t)=>{ clearTimeout(retry); retry=setTimeout(dial,t||3000); };
+  const dial=()=>{ if(!peer||peer.destroyed||!peer.open||!local) return; stat('กำลังเชื่อมต่อกับคอม…');
+    conn=peer.connect(peerName(PHONE_CAM),{reliable:true}); conn.on('open',()=>conn.send({facing}));
+    call=peer.call(peerName(PHONE_CAM),local); if(!call){ again(); return; } const me=call;
+    const pc=call.peerConnection; if(pc) pc.addEventListener('iceconnectionstatechange',()=>{ if(me!==call) return; const st=pc.iceConnectionState;
+      if(st==='connected'||st==='completed'){ stat('เชื่อมต่อแล้ว — ภาพขึ้นที่จอคอมแล้ว'); tune(); }
+      else if(st==='failed'||st==='closed'){ stat('การเชื่อมต่อหลุด กำลังต่อใหม่…'); try{ me.close(); }catch(e){} again(); } });
+    call.on('close',()=>{ if(me===call){ stat('คอมหยุดรับภาพ กำลังรอเชื่อมต่อใหม่…'); again(); } }); };
+  $('#pcStart').onclick=async()=>{ stat('กำลังเปิดกล้อง… กดอนุญาตให้ใช้กล้อง');
+    try{ local=await getCam(); }catch(e){ stat(/NotAllowed|Security/.test(e.name)?'ยังไม่ได้อนุญาตให้ใช้กล้อง — ไปที่ตั้งค่าของเบราว์เซอร์แล้วอนุญาตกล้องให้เว็บนี้':'เปิดกล้องมือถือไม่ได้'); return; }
+    v.srcObject=local; v.classList.toggle('mirror',facing==='user'); $('#pcStart').parentNode.hidden=true; $('#pcCtl').hidden=false; wake();
+    if(!(await loadPeer())){ stat('โหลดระบบเชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช'); return; }
+    peer=new Peer({debug:0}); peer.on('open',dial); peer.on('disconnected',()=>{ try{ peer.reconnect(); }catch(e){} });
+    peer.on('error',e=>{ if(e.type==='peer-unavailable'){ stat('รอคอมเปิดหน้า QR… (กด “ใช้มือถือเป็นกล้อง” ที่คอม)'); again(); } else { stat('เชื่อมต่อไม่ได้ ('+e.type+') กำลังลองใหม่…'); again(5000); } }); };
+  $('#pcFlip').onclick=async()=>{ if(!local) return; facing=facing==='user'?'environment':'user'; let nw; try{ local.getTracks().forEach(t=>t.stop()); nw=await getCam(); }catch(e){ stat('สลับกล้องไม่ได้'); return; }
+    local=nw; v.srcObject=nw; v.classList.toggle('mirror',facing==='user'); const tr=nw.getVideoTracks()[0], pc=call&&call.peerConnection;
+    if(pc){ const sd=pc.getSenders().find(x=>x.track===null||x.track.kind==='video'); if(sd) await sd.replaceTrack(tr).catch(()=>{}); tune(); }
+    if(conn&&conn.open) conn.send({facing}); };
+  $('#pcShoot').onclick=()=>{ if(conn&&conn.open){ conn.send({shoot:true}); stat('สั่งถ่ายแล้ว'); setTimeout(()=>stat('เชื่อมต่อแล้ว — ภาพขึ้นที่จอคอมแล้ว'),1500); } };
+}
 $('#retryCam').onclick=startCam;
 $('#uploadBtn').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{ if(e.target.files.length) handleUpload(e.target.files); e.target.value=''; };
-startCam();
+if(PHONE_CAM && /^[a-z0-9]{10}$/.test(PHONE_CAM)) phoneCamMode(); else startCam();
 </script>
 </body>
 </html>

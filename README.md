@@ -11,5 +11,6 @@ https://ssp-bkt.github.io/photobooth/
 - ฟอนต์จาก Google Fonts: Anuphan, Caveat, Charm, Dancing Script, Pacifico, Sriracha, Instrument Serif, Nanum Pen Script, Silkscreen, Mali, Itim, Pattaya, Cherry Bomb One, Fredoka, Sniglet, Orbitron, Space Mono, Chakra Petch — SIL Open Font License 1.1 · Special Elite — Apache License 2.0
 - ไลบรารีสร้าง QR: qrcode-generator (Kazuhiko Arase) — MIT License
 - ไลบรารีทำไฟล์ MP4: mp4-muxer (Vanilagy) — MIT License
+- ไลบรารีเชื่อมมือถือเป็นกล้อง: PeerJS — MIT License
 - "QR Code" เป็นเครื่องหมายการค้าจดทะเบียนของ DENSO WAVE INCORPORATED
 - สไตล์พิกเซล 8-bit วาดขึ้นเองทั้งหมด ไม่ได้ใช้ตัวละครหรือไอเทมจากเกมใด

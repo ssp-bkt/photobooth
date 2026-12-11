@@ -12,6 +12,7 @@ Third-party components keep their own licenses:
   Special Elite: Apache License 2.0
 - qrcode-generator by Kazuhiko Arase (loaded from jsDelivr): MIT License
 - mp4-muxer by Vanilagy (vendor/mp4-muxer.js): MIT License, see vendor/mp4-muxer.LICENSE
+- PeerJS (vendor/peerjs.min.js): MIT License, see vendor/peerjs.LICENSE; connects through the free PeerJS cloud server
 - "QR Code" is a registered trademark of DENSO WAVE INCORPORATED
 
 ---
