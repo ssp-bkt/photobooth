@@ -108,6 +108,8 @@ main{max-width:1240px;margin:0 auto;padding:8px 20px 48px}
 .msg{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;text-align:center;padding:24px;background:#141416;font-size:15px;line-height:1.5}
 #camMsgSel{max-width:min(92%,360px);padding:9px 12px;border-radius:10px;background:#26262b;color:#fff;border:1px solid rgba(255,255,255,.28);font:inherit;font-size:14px}
 #camSelRow label{display:block;font-size:12px;opacity:.7;margin:0 0 4px}
+.msg .btn.dark{background:#fff;color:#161616;border-color:#fff;font-weight:600}
+.msg .btn:not(.dark){background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
 .msg .ic{width:58px;height:58px;border-radius:50%;border:1.5px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:24px}
 .count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:min(26vw,200px);font-weight:300;color:#fff;text-shadow:0 6px 30px rgba(0,0,0,.4)}
 .count.pop{animation:pop .9s ease-out}
@@ -128,7 +130,8 @@ main{max-width:1240px;margin:0 auto;padding:8px 20px 48px}
 .camshoot.busy~.camtimer{opacity:.4;pointer-events:none}
 .camfull{position:absolute;left:14px;bottom:24px;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:99px;border:0;background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font:inherit;font-size:13px;cursor:pointer}
 .cam.full{position:fixed;inset:0;z-index:60;aspect-ratio:auto;max-height:none;min-height:0;width:auto;height:auto;border-radius:0}
-.cam.full video,.cam.full #livefx{object-fit:contain}
+.cam.full video,.cam.full #livefx,.cam.port video,.cam.port #livefx{object-fit:contain}
+.camguide{position:absolute;pointer-events:none;border:2px solid rgba(255,255,255,.9);border-radius:8px;box-shadow:0 0 0 100vmax rgba(12,12,16,.55)}
 .cam.full .camshoot{bottom:calc(28px + env(safe-area-inset-bottom));width:84px;height:84px}
 .cam.full .camfull{bottom:auto;top:calc(12px + env(safe-area-inset-top));left:auto;right:12px}
 .cam.full .camflip{right:auto;left:12px;top:calc(56px + env(safe-area-inset-top))}
@@ -461,12 +464,13 @@ dialog#maker::backdrop,dialog#printer::backdrop{background:rgba(20,16,24,.45);-w
         <video id="video" class="mirror" playsinline muted></video>
         <canvas id="livefx" class="mirror" hidden></canvas>
         <canvas id="slotView" hidden></canvas>
+        <div class="camguide" id="camGuide" hidden></div>
         <div class="msg" id="camMsg">
           <div class="ic">📷</div>
           <div id="camMsgText">กำลังเปิดกล้อง… กด “อนุญาต” ให้เว็บใช้กล้อง</div>
           <select id="camMsgSel" hidden aria-label="เลือกกล้อง"></select>
           <button class="btn dark" id="retryCam">เปิดกล้องอีกครั้ง</button>
-          <button class="btn" id="phoneCamBtn2">ใช้มือถือเป็นกล้องแทน</button>
+          <button class="btn" id="phoneCamBtn2">หรือใช้มือถือ / iPad เป็นกล้อง (สแกน QR)</button>
         </div>
         <div class="pill" id="pill" hidden></div>
         <button class="camflip" id="camFlip" hidden aria-label="สลับกล้อง" title="สลับกล้อง">⟲</button>
@@ -487,6 +491,7 @@ dialog#maker::backdrop,dialog#printer::backdrop{background:rgba(20,16,24,.45);-w
     <div class="card side">
       <div class="panels">
         <div class="sec"><div class="label">เลือกช่อง</div><div class="layouts" id="layoutCards"></div></div>
+        <div class="sec" id="orientSec"><div class="label">ทรงช่องรูป</div><div class="seg" id="orientSeg"></div><div class="hint" id="orientHint" style="margin-top:6px"></div></div>
         <div class="sec" id="burstSec"><div class="label">เมื่อตั้งเวลานับถอยหลัง</div><div class="seg" id="burstSeg"></div><div class="hint" id="burstHint" style="margin-top:6px"></div></div>
         <div class="sec"><label class="switch">กลับด้านแบบกระจก<input type="checkbox" id="mirror" checked></label></div>
         <div class="hint">ถ่ายรูปก่อน แล้วค่อยแต่ง ใส่ฟิลเตอร์ กรอบ และสติ๊กเกอร์ในหน้าถัดไป</div>
@@ -645,6 +650,7 @@ dialog#maker::backdrop,dialog#printer::backdrop{background:rgba(20,16,24,.45);-w
         <div><label class="f" for="mkFrame">กรอบ</label><select id="mkFrame"></select></div>
         <div><label class="f" for="mkLayout">ช่อง</label><select id="mkLayout"></select></div>
         <div><label class="f" for="mkShape">ทรงรูป</label><select id="mkShape"></select></div>
+        <div><label class="f" for="mkOrient">ช่องรูป</label><select id="mkOrient"><option value="land">แนวนอน</option><option value="port">แนวตั้ง</option></select></div>
       </div>
       <label class="switch" style="margin-top:12px">ล็อกจำนวนช่อง (แขกเปลี่ยนไม่ได้)<input type="checkbox" id="mkLock" checked></label>
       <label class="f" for="mkLogo">ลิงก์รูปโลโก้ (ไม่ใส่ก็ได้)</label><input type="text" id="mkLogo" placeholder="https://… .png">
@@ -733,7 +739,7 @@ const SLIDERS = [
   ['warm','โทน เย็น ↔ อุ่น',-50,50,0], ['glow','ฟุ้งละมุน',0,100,0], ['grain','เกรนฟิล์ม',0,100,0], ['vignette','ขอบมืด',0,100,0],
 ];
 const TIMERS = [0,3,5,10];
-const CELL_W=600, CELL_H=450, PAD=40, GAP=20, FOOT=110;
+let CELL_W=600, CELL_H=450; const PAD=40, GAP=20, FOOT=110; // CELL_* follow state.orient via setCell()
 
 const TEXT_FONTS = {
   script:  {name:'Script',      family:'"Dancing Script"', css:'700 {s}px "Dancing Script", Charm, cursive'},
@@ -792,7 +798,7 @@ const MEME_TEMPLATES = [
 ];
 
 /* ================= STATE ================= */
-const state = {layout:'strip4', filter:'normal', timer:3, burst:(()=>{ try{ return localStorage.getItem('cc-burst')==='each'?'each':'auto'; }catch(e){ return 'auto'; } })(), mirror:true, facing:'user', camId:(()=>{ try{ return localStorage.getItem('cc-camid')||''; }catch(e){ return ''; } })(), shots:[], clips:[], crops:[], busy:false, cancel:false};
+const state = {layout:'strip4', orient:(()=>{ try{ return localStorage.getItem('cc-orient')==='port'?'port':'land'; }catch(e){ return 'land'; } })(), filter:'normal', timer:3, burst:(()=>{ try{ return localStorage.getItem('cc-burst')==='each'?'each':'auto'; }catch(e){ return 'auto'; } })(), mirror:true, facing:'user', camId:(()=>{ try{ return localStorage.getItem('cc-camid')||''; }catch(e){ return ''; } })(), shots:[], clips:[], crops:[], busy:false, cancel:false};
 const ed = {
   frame:'white', shape:'round', frameCat:'ทั้งหมด', dateFmt:'num', title:'', titleFont:'script', titleInk:'', subtitle:'', logo:null,
   objects:[], strokes:[], sel:null, tab:'color', adj:null, proc:[], cropSel:0, cellShapes:[], shapeTarget:'all',
@@ -841,19 +847,31 @@ function shutterSound(){ try{ const a=audio(), len=a.sampleRate*.14, buf=a.creat
   for(let i=0;i<len;i++){ const t=i/len; d[i]=(Math.random()*2-1)*Math.pow(1-t,3)*(t<.08||(t>.35&&t<.45)?1:.35); }
   const s=a.createBufferSource(), g=a.createGain(); g.gain.value=.3; s.buffer=buf; s.connect(g).connect(a.destination); s.start(); }catch(e){} }
 
+/* ---- photo slot shape: wide (many people) or tall (one or two). Collage layouts are designed for wide slots only ---- */
+const canPort=()=>!LAYOUTS[state.layout].collage;
+function setCell(){ const p=state.orient==='port'&&canPort(); CELL_W=p?480:600; CELL_H=p?640:450; sendPhoneAR(); }
+function sendPhoneAR(){ const c=typeof phoneLink!=='undefined'&&phoneLink&&phoneLink.conn; if(c&&c.open) try{ c.send({ar:CELL_W/CELL_H}); }catch(e){} }
 /* ================= BOOTH ================= */
 const video=$('#video');
 
-function buildBoothUI(){
+function buildLayoutCards(){
   const lc=$('#layoutCards'); lc.innerHTML='';
   for(const [k,L] of Object.entries(LAYOUTS)){
-    const cw=Math.min(36, (54-(L.cols-1)*2)/L.cols, ((44-(L.rows-1)*2)/L.rows)*4/3);
+    const r=(!L.collage&&state.orient==='port')?3/4:4/3, cw=Math.min(36, (54-(L.cols-1)*2)/L.cols, ((44-(L.rows-1)*2)/L.rows)*r);
     const b=document.createElement('button'); b.className='lcard'+(k===state.layout?' on':'');
     b.innerHTML=(L.collage ? `<div class="lmini cl ${L.collage}"><i></i><i></i><i></i></div>`
-      : `<div class="lmini" style="grid-template-columns:repeat(${L.cols},${cw}px)">${`<i style="height:${cw*.75}px"></i>`.repeat(L.cols*L.rows)}</div>`)+`<span>${L.name}</span>`;
-    b.onclick=()=>{ if(state.busy) return; state.layout=k; setOn(lc,b); state.shots=[]; state.clips=[]; state.crops=[]; renderLive(); };
+      : `<div class="lmini" style="grid-template-columns:repeat(${L.cols},${cw}px)">${`<i style="height:${cw/r}px"></i>`.repeat(L.cols*L.rows)}</div>`)+`<span>${L.name}</span>`;
+    b.onclick=()=>{ if(state.busy) return; state.layout=k; setOn(lc,b); state.shots=[]; state.clips=[]; state.crops=[]; setCell(); orientUI(); renderLive(); };
     lc.appendChild(b);
   }
+}
+function orientUI(){ const ok=canPort(); $('#orientSeg').classList.toggle('dim',!ok);
+  $('#orientHint').textContent = !ok ? 'แบบตัดแปะใช้ช่องแนวนอนอย่างเดียว' : state.orient==='port' ? 'ช่องสูง เหมาะกับถ่าย 1-2 คน (ถ้าใช้มือถือเป็นกล้อง ให้ถือแนวตั้ง)' : 'ช่องกว้าง เหมาะกับถ่ายหลายคน (ถ้าใช้มือถือเป็นกล้อง ให้ถือแนวนอน)'; }
+function buildBoothUI(){
+  buildLayoutCards();
+  seg($('#orientSeg'), [['land','แนวนอน · คนเยอะ'],['port','แนวตั้ง · คนน้อย']], state.orient, k=>{ if(state.busy) return; state.orient=k; try{ localStorage.setItem('cc-orient',k); }catch(e){}
+    state.shots=[]; state.clips=[]; state.crops=[]; setCell(); buildLayoutCards(); orientUI(); renderLive(); toast(!canPort()?'แบบตัดแปะใช้ช่องแนวนอนอย่างเดียว — เลือกแบบอื่นเพื่อใช้แนวตั้ง':k==='port'?'ช่องรูปแนวตั้ง':'ช่องรูปแนวนอน'); });
+  orientUI();
   seg($('#viewSeg'), [['cam','กล้องเต็ม'],['slots','ดูในช่อง']], viewMode, k=>{ viewMode=k; try{ localStorage.setItem('cc-view',k); }catch(e){} });
   const tLabel=()=>{ $('#camTimerText').textContent=state.timer?`${state.timer} วิ`:'ไม่ตั้ง'; $('#camTimer').classList.toggle('off',!state.timer); };
   $('#camTimer').onclick=e=>{ e.stopPropagation(); if(state.busy) return; const i=TIMERS.indexOf(state.timer); state.timer=TIMERS[(i+1)%TIMERS.length]; tLabel(); renderSummary(); renderLive(); toast(state.timer?(state.burst==='each'?`นับถอยหลัง ${state.timer} วินาที กดถ่ายทีละช็อต`:`นับถอยหลัง ${state.timer} วินาที ถ่ายต่อกันอัตโนมัติ`):'ไม่ตั้งเวลา — กดถ่ายทีละรูป'); burstUI(); };
@@ -877,10 +895,10 @@ function renderSummary(){
 
 function renderLive(){
   const L=LAYOUTS[state.layout], n=L.cols*L.rows, lp=$('#lp');
-  const cw=Math.min(84, (150-12-(L.cols-1)*4)/L.cols, ((124-12-(L.rows-1)*4)/L.rows)*4/3);
+  const cw=Math.min(84, (150-12-(L.cols-1)*4)/L.cols, ((124-12-(L.rows-1)*4)/L.rows)*CELL_W/CELL_H);
   lp.style.gridTemplateColumns=`repeat(${L.cols},${cw}px)`; lp.innerHTML='';
   for(let i=0;i<n;i++){
-    const d=document.createElement('div');
+    const d=document.createElement('div'); d.style.aspectRatio=CELL_W+'/'+CELL_H;
     if(state.shots[i]){ const img=new Image(); img.src=state.shots[i].toDataURL('image/jpeg',.6); img.style.filter=FILTERS[state.filter][1]; d.appendChild(img); }
     else d.textContent=i+1;
     lp.appendChild(d);
@@ -889,15 +907,20 @@ function renderLive(){
   if(!state.busy) $('#shootText').textContent = ((!state.timer || state.burst==='each') && n>1) ? `ถ่ายรูปที่ ${Math.min(state.shots.length+1,n)} / ${n}` : 'เริ่มถ่าย';
 }
 
+let camSeq=0; // bumps on every camera switch; a slower, older request then knows it lost
 async function startCam(){
   if(phoneLink && phoneLink.remote && stream && stream.getVideoTracks().some(t=>t.readyState==='live')){ video.srcObject=stream; video.play().catch(()=>{}); $('#camMsg').hidden=true; return; }
+  const my=++camSeq, stale=()=>my!==camSeq || phoneLink.remote;
   $('#camMsg').hidden=false; $('#camMsgText').textContent='กำลังเปิดกล้อง… กด “อนุญาต” ให้เว็บใช้กล้อง';
   if(!navigator.mediaDevices?.getUserMedia){ camFail('เบราว์เซอร์นี้เปิดกล้องไม่ได้ ลองอัปโหลดรูปแทนนะ'); return; }
   try{
     if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
-    try{ stream=await openCam(state.camId); }
-    catch(err){ if(!state.camId || !/NotFound|Overconstrained/.test(err.name)) throw err; // the saved camera is unplugged: use another one
-      state.camId=''; try{ localStorage.removeItem('cc-camid'); }catch(e){} stream=await openCam(''); }
+    let s;
+    try{ s=await openCam(state.camId); }
+    catch(err){ if(stale()) return; if(!state.camId || !/NotFound|Overconstrained/.test(err.name)) throw err; // the saved camera is unplugged: use another one
+      state.camId=''; try{ localStorage.removeItem('cc-camid'); }catch(e){} s=await openCam(''); }
+    if(stale()){ s.getTracks().forEach(t=>t.stop()); return; }
+    stream=s;
     const tr=stream.getVideoTracks()[0]; if(tr) tr.addEventListener('ended',()=>{ if(stream && stream.getVideoTracks()[0]===tr){ toast('กล้องที่ใช้อยู่หลุดหรือถูกถอดออก กำลังเปลี่ยนไปใช้กล้องอื่น'); state.camId=''; startCam(); } });
     video.srcObject=stream; await video.play();
     $('#camMsg').hidden=true;
@@ -905,6 +928,7 @@ async function startCam(){
     applySavedCam(); if(!$('#camPanel').hidden) buildCamPanel();
     setTimeout(renderBoothFilterThumbs,900);
   }catch(e){
+    if(stale()) return;
     camFail(e.name==='NotAllowedError'||e.name==='SecurityError' ? 'ยังไม่ได้อนุญาตให้ใช้กล้อง — อนุญาตที่แถบที่อยู่เว็บ แล้วกดเปิดใหม่'
       : /NotReadable|Abort|TrackStart/.test(e.name) ? 'เปิดกล้องตัวนี้ไม่ได้ — อาจมีโปรแกรมอื่นใช้กล้องอยู่ (เช่น Zoom, Teams, LINE, แอปกล้อง) ให้ปิดโปรแกรมนั้น หรือย้ายไปเสียบช่อง USB อื่น แล้วกดเปิดกล้องอีกครั้ง หรือเลือกกล้องตัวอื่น'
       : 'หากล้องไม่เจอ — เสียบกล้องให้แน่น รอสักครู่ แล้วกดเปิดกล้องอีกครั้ง หรือเลือกกล้องด้านบน (อัปโหลดรูปแทนก็ได้)');
@@ -927,7 +951,7 @@ async function refreshCamLists(){ const vids=await listCams(), real=vids.filter(
 function useCam(id){ if(!id) return; leavePhone(); state.camId=id; try{ localStorage.setItem('cc-camid',id); }catch(e){} startCam(); }
 // plugging a camera in while the page is open: list it, and switch to it (a booth usually wants the camera that was just connected)
 navigator.mediaDevices?.addEventListener?.('devicechange',async()=>{ const before=knownCams, vids=await refreshCamLists(); knownCams=vids.map(d=>d.deviceId);
-  if(!before || state.busy || $('#booth').hidden) return; const added=vids.find(d=>!before.includes(d.deviceId));
+  if(!before || state.busy || $('#booth').hidden || phoneLink.remote) return; const added=vids.find(d=>!before.includes(d.deviceId));
   if(added){ toast('เจอกล้องใหม่: '+camName(added,vids.indexOf(added))+' — เปลี่ยนไปใช้แล้ว'); useCam(added.deviceId); } });
 /* ---- camera controls: choose the camera, then focus / zoom / brightness / white balance — only what this camera and browser allow.
    Settings are remembered per camera on this device, so an event booth keeps them after a reload. ---- */
@@ -3601,6 +3625,7 @@ function loadLogo(url,cb){ if(!/^https:\/\//.test(url||'')) return cb(null); con
 function applyEvent(){
   if(!EVENT) return; const E=EVENT;
   if(LAYOUTS[E.l]) state.layout=E.l;
+  if(E.o==='port'||E.o==='land') state.orient=E.o;
   if(FRAMES.some(f=>f.id===E.f)) ed.frame=E.f;
   if(SHAPES.some(s=>s.id===E.sh)) ed.shape=E.sh;
   if(TEXT_FONTS[E.ft]) ed.titleFont=E.ft;
@@ -3635,8 +3660,8 @@ function loadQR(){ return qrLib || (qrLib=new Promise((res,rej)=>{ const s=docum
 async function qrCanvas(text,cell){ const qrcode=await loadQR(); const q=qrcode(0,'M'); q.addData(text); q.make(); const n=q.getModuleCount(), m=4, cv=document.createElement('canvas');
   cv.width=cv.height=(n+m*2)*cell; const x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,cv.width,cv.height); x.fillStyle='#161616';
   for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(q.isDark(r,c)) x.fillRect((c+m)*cell,(r+m)*cell,cell,cell); return cv; }
-function mkCfg(){ const c={n:$('#mkName').value.trim(), s:$('#mkSub').value.trim(), ft:mk.font, tc:mk.ink, f:$('#mkFrame').value, l:$('#mkLayout').value, sh:$('#mkShape').value};
-  if($('#mkLock').checked) c.lock=1; const lg=$('#mkLogo').value.trim(); if(/^https:\/\//.test(lg)) c.logo=lg; if(!c.s) delete c.s; if(!c.tc) delete c.tc; return c; }
+function mkCfg(){ const c={n:$('#mkName').value.trim(), s:$('#mkSub').value.trim(), ft:mk.font, tc:mk.ink, f:$('#mkFrame').value, l:$('#mkLayout').value, sh:$('#mkShape').value, o:$('#mkOrient').value};
+  if($('#mkLock').checked) c.lock=1; const lg=$('#mkLogo').value.trim(); if(/^https:\/\//.test(lg)) c.logo=lg; if(!c.s) delete c.s; if(!c.tc) delete c.tc; if(c.o!=='port') delete c.o; return c; }
 const mkLink=c=>location.origin+location.pathname+'?e='+b64e(JSON.stringify(c));
 function buildMaker(){
   if(mk.built) return; mk.built=true;
@@ -3645,11 +3670,11 @@ function buildMaker(){
   SHAPES.forEach(s=>$('#mkShape').appendChild(new Option(s.name,s.id)));
   const fc=$('#mkFonts'); Object.entries(TEXT_FONTS).forEach(([k,F])=>{ const b=chip(F.name,k===mk.font,()=>{ mk.font=k; setOn(fc,b); mkUpdate(); }); b.style.fontFamily=F.family; fc.appendChild(b); });
   buildInkPicker($('#mkInk'),()=>mk.ink,v=>{ mk.ink=v; mkUpdate(); });
-  ['mkName','mkSub','mkFrame','mkLayout','mkShape','mkLock'].forEach(id=>{ $('#'+id).addEventListener('input',mkUpdate); $('#'+id).addEventListener('change',mkUpdate); });
+  ['mkName','mkSub','mkFrame','mkLayout','mkShape','mkOrient','mkLock'].forEach(id=>{ $('#'+id).addEventListener('input',mkUpdate); $('#'+id).addEventListener('change',mkUpdate); });
   $('#mkLogo').addEventListener('change',()=>{ const u=$('#mkLogo').value.trim(); loadLogo(u,im=>{ mk.logoImg=im; if(u && !im) $('#mkHint').textContent='โหลดโลโก้จากลิงก์นี้ไม่ได้ (ต้องเป็นลิงก์รูป https ที่อนุญาตให้เว็บอื่นใช้)'; mkUpdate(); }); });
   $('#mkClose').onclick=()=>$('#maker').close();
-  $('#mkPrev').title='แตะเพื่อขยายดู'; $('#mkPrev').onclick=()=>{ const c=mkCfg(), keep=state.layout; state.layout=c.l; const F=FRAMES.find(f=>f.id===c.f), S=SHAPES.find(q=>q.id===c.sh), d=dims(F), cv=document.createElement('canvas'); cv.width=d.W; cv.height=d.H;
-    drawBase(cv.getContext('2d'),{...d,F,S,imgs:[],title:c.n||'ชื่องานของคุณ',titleFont:c.ft,ink:c.tc,subtitle:c.s,logo:mk.logoImg,date:'',photos:d.collage?presetPhotos(d.collage):null}); state.layout=keep; openZoom(cv); };
+  $('#mkPrev').title='แตะเพื่อขยายดู'; $('#mkPrev').onclick=()=>{ const c=mkCfg(), keep=state.layout, keepO=state.orient; state.layout=c.l; state.orient=c.o||'land'; setCell(); const F=FRAMES.find(f=>f.id===c.f), S=SHAPES.find(q=>q.id===c.sh), d=dims(F), cv=document.createElement('canvas'); cv.width=d.W; cv.height=d.H;
+    drawBase(cv.getContext('2d'),{...d,F,S,imgs:[],title:c.n||'ชื่องานของคุณ',titleFont:c.ft,ink:c.tc,subtitle:c.s,logo:mk.logoImg,date:'',photos:d.collage?presetPhotos(d.collage):null}); state.layout=keep; state.orient=keepO; setCell(); openZoom(cv); };
   $('#mkAgree').addEventListener('change',mkUpdate);
   $('#mkCopy').onclick=async()=>{ tallyEventMade($('#mkLink').value); const b=$('#mkCopy'); try{ await navigator.clipboard.writeText($('#mkLink').value); }catch(e){ $('#mkLink').select(); document.execCommand('copy'); } b.textContent='คัดลอกแล้ว ✓'; setTimeout(()=>b.textContent='คัดลอกลิงก์',1600); };
   $('#mkOpen').onclick=()=>{ tallyEventMade($('#mkLink').value); window.open($('#mkLink').value,'_blank','noopener'); };
@@ -3657,11 +3682,11 @@ function buildMaker(){
 }
 let mkQRToken=0;
 async function mkUpdate(){
-  const c=mkCfg(), keep=state.layout; state.layout=c.l;
+  const c=mkCfg(), keep=state.layout, keepO=state.orient; state.layout=c.l; state.orient=c.o||'land'; setCell();
   const F=FRAMES.find(f=>f.id===c.f), S=SHAPES.find(s=>s.id===c.sh), d=dims(F), cv=$('#mkPrev'), s=Math.min(280/d.W,300/d.H);
   cv.width=Math.round(d.W*s); cv.height=Math.round(d.H*s); const x=cv.getContext('2d'); x.setTransform(s,0,0,s,0,0);
   drawBase(x,{...d,F,S,imgs:[],title:c.n||'ชื่องานของคุณ',titleFont:c.ft,ink:c.tc,subtitle:c.s,logo:mk.logoImg,date:'',photos:d.collage?presetPhotos(d.collage):null});
-  state.layout=keep;
+  state.layout=keep; state.orient=keepO; setCell();
   const own=isOwner(), ok=own||$('#mkAgree').checked; $('#mkTerms').hidden=own; $('#mkOwner').hidden=!own;
   if(c.n && !ok){ $('#mkOut').hidden=true; $('#mkHint').hidden=false; $('#mkHint').textContent='ติ๊กยอมรับเงื่อนไขการใช้งานก่อน แล้วลิงก์กับ QR จะขึ้นตรงนี้'; return; }
   if($('#mkHint').textContent.startsWith('ติ๊กยอมรับ')) $('#mkHint').textContent='ใส่ชื่องานเพื่อสร้างลิงก์';
@@ -3818,7 +3843,7 @@ function slotLoop(){ requestAnimationFrame(slotLoop);
   if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; }
   const x=cv.getContext('2d'), L=LAYOUTS[state.layout], n=L.cols*L.rows, gap=8*dpr, pad=14*dpr, padB=(H>420*dpr?110:96)*dpr;
   const g=x.createLinearGradient(0,0,W,H); g.addColorStop(0,'#fbe9f1'); g.addColorStop(1,'#e8ecfb'); x.fillStyle=g; x.fillRect(0,0,W,H);
-  const cw0=(W-pad*2-gap*(L.cols-1))/L.cols, ch0=(H-pad-padB-gap*(L.rows-1))/L.rows, cw=Math.min(cw0,ch0*4/3), ch=cw*3/4;
+  const cw0=(W-pad*2-gap*(L.cols-1))/L.cols, ch0=(H-pad-padB-gap*(L.rows-1))/L.rows, cw=Math.min(cw0,ch0*CELL_W/CELL_H), ch=cw*CELL_H/CELL_W;
   const gx=(W-(cw*L.cols+gap*(L.cols-1)))/2, gy=pad+((H-pad-padB)-(ch*L.rows+gap*(L.rows-1)))/2, cur=Math.min(state.shots.length,n-1);
   const lv=$('#livefx'), liveSrcCv=(!lv.hidden && lv.width)?lv:null;
   for(let i=0;i<n;i++){ const cx=gx+(i%L.cols)*(cw+gap), cy=gy+Math.floor(i/L.cols)*(ch+gap);
@@ -3830,6 +3855,15 @@ function slotLoop(){ requestAnimationFrame(slotLoop);
     x.restore();
     if(i===cur && state.shots.length<n){ x.save(); x.lineWidth=3*dpr; x.strokeStyle='#ff3d7f'; roundRect(x,cx-2*dpr,cy-2*dpr,cw+4*dpr,ch+4*dpr,12*dpr); x.stroke(); x.restore(); } } }
 requestAnimationFrame(slotLoop);
+let guideKey='';
+function guideLoop(){ requestAnimationFrame(guideLoop);
+  const g=$('#camGuide'), cam=$('#cam'), port=state.orient==='port'&&canPort(); cam.classList.toggle('port',port);
+  const on=port && viewMode!=='slots' && stream && video.videoWidth && !$('#booth').hidden;
+  if(!on){ if(!g.hidden){ g.hidden=true; guideKey=''; } return; }
+  const W=cam.clientWidth, H=cam.clientHeight, vw=video.videoWidth, vh=video.videoHeight, sc=Math.min(W/vw,H/vh), dw=vw*sc, dh=vh*sc, R=CELL_W/CELL_H;
+  let cw=dw, ch=dw/R; if(ch>dh){ ch=dh; cw=dh*R; } const x=(W-cw)/2, y=(H-ch)/2, key=[x,y,cw,ch].map(Math.round).join();
+  g.hidden=false; if(key===guideKey) return; guideKey=key; Object.assign(g.style,{left:x+'px',top:y+'px',width:cw+'px',height:ch+'px'}); }
+requestAnimationFrame(guideLoop);
 function sampleFrame(w,h){ // camera frame (or a soft placeholder when there is no camera), 4:3
   const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d');
   if(stream && video.videoWidth){ const r=Math.max(w/video.videoWidth,h/video.videoHeight), dw=video.videoWidth*r, dh=video.videoHeight*r; x.drawImage(video,(w-dw)/2,(h-dh)/2,dw,dh); }
@@ -3929,7 +3963,7 @@ $('#boothFilters').addEventListener('scroll',bfNav,{passive:true}); addEventList
 $('#boothFilters').addEventListener('wheel',e=>{ if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){ const el=e.currentTarget; if(el.scrollWidth>el.clientWidth){ el.scrollLeft+=e.deltaY; e.preventDefault(); } } },{passive:false});
 try{ new ResizeObserver(bfNav).observe($('#boothFilters')); }catch(e){} setTimeout(bfNav,300);
 document.querySelectorAll('.about h1, .about p, .side .hint, .mk .hint').forEach(phraseWrap);
-applyEvent();
+applyEvent(); setCell();
 buildBoothUI(); buildEditorUI(); renderSummary(); afterEventUI();
 $('#openMaker').onclick=openMaker;
 $('#printBtn').onclick=openPrinter;
@@ -3979,18 +4013,20 @@ function boothPeer(id){
   p.on('disconnected',()=>{ if(!p.destroyed) setTimeout(()=>{ try{ p.reconnect(); }catch(e){} },1500); });
   p.on('error',e=>{ if(e.type==='unavailable-id' && phoneLink.tries++<6){ phoneStat('กำลังเชื่อมต่อ… (มีหน้าเว็บนี้เปิดอยู่อีกแท็บหรือเปล่า)'); p.destroy(); setTimeout(()=>{ if(phoneLink.peer===p) boothPeer(id); },3000); }
     else if(e.type!=='peer-unavailable') phoneStat('เชื่อมต่อไม่ได้ ('+e.type+') ลองปิดแล้วเปิดใหม่'); });
-  p.on('connection',conn=>{ phoneLink.conn=conn; conn.on('data',d=>{ if(!d||typeof d!=='object') return; if(d.facing) setBoothMirror(d.facing==='user'); if(d.shoot && phoneLink.remote && !state.busy && !$('#booth').hidden) shootFull(); }); });
+  p.on('connection',conn=>{ phoneLink.conn=conn; conn.on('open',sendPhoneAR); conn.on('data',d=>{ if(!d||typeof d!=='object') return; if(d.facing) setBoothMirror(d.facing==='user'); if(d.shoot && phoneLink.remote && !state.busy && !$('#booth').hidden) shootFull(); }); });
   p.on('call',call=>{ call.answer(); call.on('stream',rs=>useRemote(rs,call)); call.on('close',()=>remoteGone(call));
     const pc=call.peerConnection; if(pc) pc.addEventListener('iceconnectionstatechange',()=>{ const st=pc.iceConnectionState; if(st==='failed'||st==='closed') remoteGone(call); else if(st==='disconnected') setTimeout(()=>{ if(pc.iceConnectionState==='disconnected') remoteGone(call); },5000); }); });
 }
 function useRemote(rs,call){
   if(phoneLink.call && phoneLink.call!==call){ try{ phoneLink.call.close(); }catch(e){} }
-  phoneLink.call=call; if(stream && !phoneLink.remote) stream.getTracks().forEach(t=>t.stop());
+  camSeq++; phoneLink.call=call; if(stream && !phoneLink.remote) stream.getTracks().forEach(t=>t.stop());
   phoneLink.remote=true; stream=rs; video.srcObject=rs; video.play().catch(()=>{}); $('#camMsg').hidden=true; $('#camFlip').hidden=true;
   if($('#phoneDlg').open) $('#phoneDlg').close(); toast('เชื่อมกล้องมือถือแล้ว'); if(!$('#camPanel').hidden) buildCamPanel();
 }
 function remoteGone(call){ if(call!==phoneLink.call) return; phoneLink.call=null; if(!phoneLink.remote) return;
-  phoneLink.remote=false; stream=null; toast('กล้องมือถือหลุด ใช้กล้องเครื่องนี้ไปก่อน — มือถือจะต่อกลับมาเองถ้าหน้าเว็บยังเปิดอยู่'); startCam(); if(!$('#camPanel').hidden) buildCamPanel(); }
+  phoneLink.remote=false; stream=null; camSeq++; video.srcObject=null;
+  $('#camMsg').hidden=false; $('#camMsgSel').hidden=true; $('#camMsgText').textContent='กล้องมือถือหลุด กำลังรอต่อกลับมาเอง — เปิดหน้าเว็บบนมือถือค้างไว้ อย่าล็อกจอ หรือกด "เปิดกล้องอีกครั้ง" เพื่อใช้กล้องเครื่องนี้';
+  toast('กล้องมือถือหลุด กำลังรอต่อกลับมาเอง'); if(!$('#camPanel').hidden) buildCamPanel(); }
 function leavePhone(){ const was=phoneLink.remote; phoneLink.remote=false; const c=phoneLink.call; phoneLink.call=null; if(c){ try{ c.close(); }catch(e){} }
   if(phoneLink.peer){ try{ phoneLink.peer.destroy(); }catch(e){} phoneLink.peer=null; } if(was) stream=null; }
 $('#phoneCamBtn').onclick=e=>{ e.stopPropagation(); openPhoneCam(); };
@@ -4003,9 +4039,9 @@ async function phoneCamMode(){
   const box=document.createElement('div'); box.id='phoneCam';
   box.innerHTML='<div class="pcview"><div class="pcframe"><video playsinline muted autoplay></video><i></i></div></div><div class="pcbar"><div id="pcStat">ใช้มือถือเครื่องนี้เป็นกล้องให้ chaechae บนคอมหรือ iPad</div><div id="pcTip">เปิดหน้านี้ค้างไว้ ห้ามล็อกจอ และเสียบสายชาร์จไว้</div><div class="pcrow"><button class="go" id="pcStart">เริ่มใช้เป็นกล้อง</button></div><div class="pcrow" id="pcCtl" hidden><button id="pcFlip">สลับกล้องหน้า/หลัง</button><button class="go" id="pcShoot">กดถ่าย</button></div></div>';
   document.body.appendChild(box); document.body.style.overflow='hidden'; document.documentElement.style.overflow='hidden';
-  const v=box.querySelector('video'), stat=t=>{ $('#pcStat').textContent=t; }, view=box.querySelector('.pcview'), frame=box.querySelector('.pcframe'), AR=CELL_W/CELL_H;
+  const v=box.querySelector('video'), stat=t=>{ $('#pcStat').textContent=t; }, view=box.querySelector('.pcview'), frame=box.querySelector('.pcframe'); let AR=4/3;
   const fit=()=>{ const W=view.clientWidth-20, H=view.clientHeight-20; let w=W, h=W/AR; if(h>H){ h=H; w=H*AR; } frame.style.width=Math.max(0,w)+'px'; frame.style.height=Math.max(0,h)+'px';
-    if(v.videoWidth) $('#pcTip').textContent = v.videoHeight>v.videoWidth ? 'ในกรอบนี้คือภาพที่จะติดในรูป — ตอนนี้ถือแนวตั้ง หมุนมือถือเป็นแนวนอนจะเห็นกว้างขึ้นและชัดกว่า' : 'ในกรอบนี้คือภาพที่จะติดในรูป — เปิดหน้านี้ค้างไว้ และเสียบสายชาร์จไว้'; };
+    if(v.videoWidth){ const port=AR<1, vport=v.videoHeight>v.videoWidth; $('#pcTip').textContent = port!==vport ? (port?'คอมตั้งช่องรูปเป็นแนวตั้ง — หมุนมือถือเป็นแนวตั้งจะได้ภาพเต็มกรอบและชัดกว่า':'คอมตั้งช่องรูปเป็นแนวนอน — หมุนมือถือเป็นแนวนอนจะเห็นกว้างขึ้นและชัดกว่า') : 'ในกรอบนี้คือภาพที่จะติดในรูป — เปิดหน้านี้ค้างไว้ และเสียบสายชาร์จไว้'; } };
   addEventListener('resize',fit); v.addEventListener('loadedmetadata',fit); v.addEventListener('resize',fit); requestAnimationFrame(fit);
   let facing='environment', local=null, peer=null, call=null, conn=null, lock=null, retry=null;
   const getCam=async()=>{ for(const vc of [{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1440},frameRate:{ideal:30}},{facingMode:{ideal:facing}}]){ try{ return await navigator.mediaDevices.getUserMedia({video:vc,audio:false}); }catch(e){ if(/NotAllowed|Security/.test(e.name)) throw e; } } throw new Error('nocam'); };
@@ -4015,7 +4051,7 @@ async function phoneCamMode(){
       try{ const prm=sd.getParameters(); prm.degradationPreference='maintain-resolution'; if(!prm.encodings||!prm.encodings.length) prm.encodings=[{}]; prm.encodings[0].maxBitrate=8000000; sd.setParameters(prm).catch(()=>{}); }catch(e){} }); };
   const again=(t)=>{ clearTimeout(retry); retry=setTimeout(dial,t||3000); };
   const dial=()=>{ if(!peer||peer.destroyed||!peer.open||!local) return; stat('กำลังเชื่อมต่อกับคอม…');
-    conn=peer.connect(peerName(PHONE_CAM),{reliable:true}); conn.on('open',()=>conn.send({facing}));
+    conn=peer.connect(peerName(PHONE_CAM),{reliable:true}); conn.on('open',()=>conn.send({facing})); conn.on('data',d=>{ if(d&&d.ar>0.2&&d.ar<5){ AR=d.ar; fit(); } });
     call=peer.call(peerName(PHONE_CAM),local); if(!call){ again(); return; } const me=call;
     const pc=call.peerConnection; if(pc) pc.addEventListener('iceconnectionstatechange',()=>{ if(me!==call) return; const st=pc.iceConnectionState;
       if(st==='connected'||st==='completed'){ stat('เชื่อมต่อแล้ว — ภาพขึ้นที่จอคอมแล้ว'); tune(); }
