@@ -106,6 +106,8 @@ main{max-width:1240px;margin:0 auto;padding:8px 20px 48px}
 #slotView{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .mirror{transform:scaleX(-1)}
 .msg{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;text-align:center;padding:24px;background:#141416;font-size:15px;line-height:1.5}
+#camMsgSel{max-width:min(92%,360px);padding:9px 12px;border-radius:10px;background:#26262b;color:#fff;border:1px solid rgba(255,255,255,.28);font:inherit;font-size:14px}
+#camSelRow label{display:block;font-size:12px;opacity:.7;margin:0 0 4px}
 .msg .ic{width:58px;height:58px;border-radius:50%;border:1.5px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:24px}
 .count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:min(26vw,200px);font-weight:300;color:#fff;text-shadow:0 6px 30px rgba(0,0,0,.4)}
 .count.pop{animation:pop .9s ease-out}
@@ -433,12 +435,13 @@ dialog#maker::backdrop,dialog#printer::backdrop{background:rgba(20,16,24,.45);-w
         <div class="msg" id="camMsg">
           <div class="ic">📷</div>
           <div id="camMsgText">กำลังเปิดกล้อง… กด “อนุญาต” ให้เว็บใช้กล้อง</div>
+          <select id="camMsgSel" hidden aria-label="เลือกกล้อง"></select>
           <button class="btn dark" id="retryCam">เปิดกล้องอีกครั้ง</button>
         </div>
         <div class="pill" id="pill" hidden></div>
-        <button class="camflip" id="camFlip" hidden aria-label="สลับกล้องหน้า/หลัง">⟲</button>
+        <button class="camflip" id="camFlip" hidden aria-label="สลับกล้อง" title="สลับกล้อง">⟲</button>
         <button class="camset" id="camSetBtn" aria-label="ตั้งค่ากล้อง โฟกัส ซูม ความสว่าง" title="ตั้งค่ากล้อง"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
-        <div class="campanel" id="camPanel" hidden><h4>ตั้งค่ากล้อง<button type="button" id="camReset">ค่าเริ่มต้น</button></h4><div id="camSelRow" hidden><select id="camSelect" aria-label="เลือกกล้อง"></select></div><div id="camPanelBody"></div></div>
+        <div class="campanel" id="camPanel" hidden><h4>ตั้งค่ากล้อง<button type="button" id="camReset">ค่าเริ่มต้น</button></h4><div id="camSelRow" hidden><label for="camSelect">กล้องที่ใช้</label><select id="camSelect" aria-label="เลือกกล้อง"></select></div><div id="camPanelBody"></div></div>
         <div class="count" id="count"></div>
         <div class="flash" id="flash"></div>
         <div class="camhint" id="camHint">แตะจอ หรือกด Space เพื่อถ่าย</div>
@@ -861,20 +864,40 @@ async function startCam(){
   if(!navigator.mediaDevices?.getUserMedia){ camFail('เบราว์เซอร์นี้เปิดกล้องไม่ได้ ลองอัปโหลดรูปแทนนะ'); return; }
   try{
     if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
-    const vc={width:{ideal:1280},height:{ideal:960}, zoom:true};
-    if(state.camId) vc.deviceId={exact:state.camId}; else vc.facingMode=state.facing;
-    try{ stream=await navigator.mediaDevices.getUserMedia({video:vc,audio:false}); }
-    catch(err){ if(!state.camId || err.name==='NotAllowedError') throw err; // the saved camera is gone: fall back to any camera
-      state.camId=''; try{ localStorage.removeItem('cc-camid'); }catch(e){} delete vc.deviceId; vc.facingMode=state.facing; stream=await navigator.mediaDevices.getUserMedia({video:vc,audio:false}); }
+    try{ stream=await openCam(state.camId); }
+    catch(err){ if(!state.camId || !/NotFound|Overconstrained/.test(err.name)) throw err; // the saved camera is unplugged: use another one
+      state.camId=''; try{ localStorage.removeItem('cc-camid'); }catch(e){} stream=await openCam(''); }
+    const tr=stream.getVideoTracks()[0]; if(tr) tr.addEventListener('ended',()=>{ if(stream && stream.getVideoTracks()[0]===tr){ toast('กล้องที่ใช้อยู่หลุดหรือถูกถอดออก กำลังเปลี่ยนไปใช้กล้องอื่น'); state.camId=''; startCam(); } });
     video.srcObject=stream; await video.play();
     $('#camMsg').hidden=true;
-    navigator.mediaDevices.enumerateDevices().then(ds=>{ $('#camFlip').hidden = !!state.camId || ds.filter(d=>d.kind==='videoinput').length<2; }).catch(()=>{});
+    refreshCamLists().then(v=>{ knownCams=v.map(d=>d.deviceId).filter(Boolean); });
     applySavedCam(); if(!$('#camPanel').hidden) buildCamPanel();
     setTimeout(renderBoothFilterThumbs,900);
   }catch(e){
-    camFail(e.name==='NotAllowedError' ? 'ยังไม่ได้อนุญาตให้ใช้กล้อง — อนุญาตที่แถบที่อยู่เว็บ แล้วกดเปิดใหม่' : 'หากล้องไม่เจอ ลองเสียบกล้องหรืออัปโหลดรูปแทนนะ');
+    camFail(e.name==='NotAllowedError'||e.name==='SecurityError' ? 'ยังไม่ได้อนุญาตให้ใช้กล้อง — อนุญาตที่แถบที่อยู่เว็บ แล้วกดเปิดใหม่'
+      : /NotReadable|Abort|TrackStart/.test(e.name) ? 'เปิดกล้องตัวนี้ไม่ได้ — อาจมีโปรแกรมอื่นใช้กล้องอยู่ (เช่น Zoom, Teams, LINE, แอปกล้อง) ให้ปิดโปรแกรมนั้น หรือย้ายไปเสียบช่อง USB อื่น แล้วกดเปิดกล้องอีกครั้ง หรือเลือกกล้องตัวอื่น'
+      : 'หากล้องไม่เจอ — เสียบกล้องให้แน่น รอสักครู่ แล้วกดเปิดกล้องอีกครั้ง หรือเลือกกล้องด้านบน (อัปโหลดรูปแทนก็ได้)');
+    refreshCamLists().then(v=>{ if(!knownCams) knownCams=v.map(d=>d.deviceId).filter(Boolean); });
   }
 }
+// USB cameras (ELP, Logitech, capture cards…) differ a lot: try the nice settings first, then simpler ones.
+// 640×480 helps cameras that share one USB hub (not enough bandwidth for HD).
+async function openCam(id){ const base=id?{deviceId:{exact:id}}:{facingMode:state.facing}, hd={width:{ideal:1280},height:{ideal:960}};
+  const tries=[{...base,...hd,zoom:true},{...base,...hd},{...base,width:{ideal:640},height:{ideal:480}},{...base}]; if(!id) tries.push(true);
+  let last; for(const vc of tries){ try{ return await navigator.mediaDevices.getUserMedia({video:vc,audio:false}); }catch(err){ last=err; if(/NotAllowed|Security|NotFound/.test(err.name)) break; } }
+  throw last; }
+let knownCams=null;
+async function listCams(){ try{ return (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'); }catch(e){ return []; } }
+const camName=(d,i)=>d.label?d.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i,''):'กล้อง '+(i+1);
+async function refreshCamLists(){ const vids=await listCams(), real=vids.filter(d=>d.deviceId), t=camTrack(), cur=(t&&t.getSettings&&t.getSettings().deviceId)||state.camId;
+  for(const sel of [$('#camSelect'),$('#camMsgSel')]){ sel.innerHTML=''; real.forEach((d,i)=>sel.appendChild(new Option(camName(d,i),d.deviceId))); if(cur && real.some(d=>d.deviceId===cur)) sel.value=cur; }
+  $('#camSelRow').hidden=!real.length; $('#camMsgSel').hidden=!real.length; $('#camFlip').hidden=real.length<2;
+  return real; }
+function useCam(id){ if(!id) return; state.camId=id; try{ localStorage.setItem('cc-camid',id); }catch(e){} startCam(); }
+// plugging a camera in while the page is open: list it, and switch to it (a booth usually wants the camera that was just connected)
+navigator.mediaDevices?.addEventListener?.('devicechange',async()=>{ const before=knownCams, vids=await refreshCamLists(); knownCams=vids.map(d=>d.deviceId);
+  if(!before || state.busy || $('#booth').hidden) return; const added=vids.find(d=>!before.includes(d.deviceId));
+  if(added){ toast('เจอกล้องใหม่: '+camName(added,vids.indexOf(added))+' — เปลี่ยนไปใช้แล้ว'); useCam(added.deviceId); } });
 /* ---- camera controls: choose the camera, then focus / zoom / brightness / white balance — only what this camera and browser allow.
    Settings are remembered per camera on this device, so an event booth keeps them after a reload. ---- */
 const camSet=(()=>{ try{ return JSON.parse(localStorage.getItem('cc-camset')||'{}')||{}; }catch(e){ return {}; } })();
@@ -886,8 +909,7 @@ async function applySavedCam(){ const t=camTrack(); if(!t||!t.getCapabilities) r
   if(!(await camApply(sv))) for(const [k,v] of Object.entries(sv)){ const o={[k]:v}; if(k==='focusDistance') o.focusMode='manual'; if(k==='colorTemperature') o.whiteBalanceMode='manual'; await camApply(o); } }
 function buildCamPanel(){
   const box=$('#camPanelBody'); box.innerHTML=''; const t=camTrack();
-  navigator.mediaDevices.enumerateDevices().then(ds=>{ const vids=ds.filter(d=>d.kind==='videoinput'), sel=$('#camSelect'); sel.innerHTML='';
-    vids.forEach((d,i)=>sel.appendChild(new Option(d.label||('กล้อง '+(i+1)),d.deviceId))); const cur=t&&t.getSettings&&t.getSettings().deviceId; if(cur) sel.value=cur; $('#camSelRow').hidden=vids.length<2; }).catch(()=>{});
+  refreshCamLists();
   const hint=txt=>{ const p=document.createElement('p'); p.className='cphint'; p.textContent=txt; box.appendChild(p); };
   const kind=(title,sub)=>{ const d=document.createElement('div'); d.className='cpkind'; d.innerHTML='<b></b><span></span>'; d.querySelector('b').textContent=title; d.querySelector('span').textContent=sub; box.prepend(d); };
   if(!t){ hint('เปิดกล้องก่อน แล้วค่อยปรับตรงนี้'); return; }
@@ -1032,8 +1054,11 @@ async function shoot(){
   if(state.cancel){ state.cancel=false; state.shots=[]; state.clips=[]; renderLive(); toast('ยกเลิกแล้ว'); return; }
   tally('shots'); await sleep(500); openEditor();
 }
-function flipCam(){
-  if(state.busy) return; state.camId=''; try{ localStorage.removeItem('cc-camid'); }catch(e){}
+async function flipCam(){
+  if(state.busy) return;
+  if(camDevice()==='desktop'){ const vids=(await listCams()).filter(d=>d.deviceId); if(vids.length<2) return; const t=camTrack(), cur=(t&&t.getSettings&&t.getSettings().deviceId)||state.camId;
+    const i=vids.findIndex(d=>d.deviceId===cur), nx=(i+1)%vids.length; toast('ใช้กล้อง: '+camName(vids[nx],nx)); useCam(vids[nx].deviceId); return; }
+  state.camId=''; try{ localStorage.removeItem('cc-camid'); }catch(e){}
   state.facing = state.facing==='user' ? 'environment' : 'user';
   state.mirror = state.facing==='user'; $('#mirror').checked=state.mirror;
   video.classList.toggle('mirror',state.mirror); $('#livefx').classList.toggle('mirror',state.mirror);
@@ -3887,7 +3912,8 @@ $('#camShoot').onclick=e=>{ e.stopPropagation(); shootFull(); };
 $('#camFlip').onclick=e=>{ e.stopPropagation(); flipCam(); };
 $('#camSetBtn').onclick=e=>{ e.stopPropagation(); const p=$('#camPanel'); p.hidden=!p.hidden; $('#camSetBtn').classList.toggle('on',!p.hidden); if(!p.hidden) buildCamPanel(); };
 $('#camReset').onclick=e=>{ e.stopPropagation(); resetCam(); };
-$('#camSelect').onchange=e=>{ state.camId=e.target.value; try{ localStorage.setItem('cc-camid',state.camId); }catch(err){} startCam(); };
+$('#camSelect').onchange=e=>useCam(e.target.value);
+$('#camMsgSel').onchange=e=>useCam(e.target.value); $('#camMsgSel').onclick=e=>e.stopPropagation();
 $('#cam').addEventListener('click', e=>{ if(e.target.closest('button') || e.target.closest('.campanel') || !$('#camMsg').hidden || state.busy) return; shootFull(); });
 document.addEventListener('keydown', e=>{
   if(e.key==='Escape' && $('#cam').classList.contains('full') && !state.busy){ camFullSet(false); return; }
