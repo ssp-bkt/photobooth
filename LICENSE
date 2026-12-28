@@ -14,6 +14,8 @@ Third-party components keep their own licenses:
 - mp4-muxer by Vanilagy (vendor/mp4-muxer.js): MIT License, see vendor/mp4-muxer.LICENSE
 - PeerJS (vendor/peerjs.min.js): MIT License, see vendor/peerjs.LICENSE; connects through the free PeerJS cloud server
 - MediaPipe Tasks Vision and the Selfie Segmentation models by Google (loaded from jsDelivr / Google): Apache License 2.0
+- MODNet portrait matting model (ONNX by Xenova, loaded from Hugging Face): Apache License 2.0
+- ONNX Runtime Web by Microsoft (loaded from jsDelivr): MIT License
 - "QR Code" is a registered trademark of DENSO WAVE INCORPORATED
 
 ---

@@ -77,9 +77,9 @@ function bgLoad(){ if(bg.fast) return Promise.resolve(true); if(bg.loading) retu
   bgStatus(true);
   return bg.loading=(async()=>{ try{
       const m=await import(BG_LIB+'/vision_bundle.mjs'), files=await m.FilesetResolver.forVisionTasks(BG_LIB+'/wasm');
-      const make=url=>m.ImageSegmenter.createFromOptions(files,{baseOptions:{modelAssetPath:url,delegate:'CPU'},runningMode:'IMAGE',outputConfidenceMasks:true,outputCategoryMask:false});
+      const make=bg.make=(url,dev)=>m.ImageSegmenter.createFromOptions(files,{baseOptions:{modelAssetPath:url,delegate:dev||'CPU'},runningMode:'IMAGE',outputConfidenceMasks:true,outputCategoryMask:false});
       bg.fast=await make(BG_FAST);
-      make(BG_FINE).then(s=>{ bg.fine=s; }).catch(e=>console.warn('fine cut-out model not loaded, using the fast one',e));
+      bg.fineP=make(BG_FINE).then(s=>{ bg.fine=s; bgMWarm(); }).catch(e=>console.warn('fine cut-out model not loaded, using the fast one',e));
       return true;
     }catch(e){ console.warn('backdrop model failed',e); return false; }
     finally{ bg.loading=null; bgStatus(false); } })(); }
@@ -93,41 +93,90 @@ function bgBox(a,w,h,r){ const t=new Float32Array(w*h), o=new Float32Array(w*h);
   for(let y=0;y<h;y++){ const q=y*w; for(let i=0;i<w;i++) o[q+i]=s[i]/n;
     if(y+r+1<h){ const d=(y+r+1)*w; for(let i=0;i<w;i++) s[i]+=t[d+i]; n++; } if(y-r>=0){ const d=(y-r)*w; for(let i=0;i<w;i++) s[i]-=t[d+i]; n--; } }
   return o; }
-// src canvas -> canvas whose alpha is the people. side = working size; smooth = blend with the previous live frame
-function bgMask(src,side,useFine,smooth){
-  const k=Math.min(1,side/Math.max(src.width,src.height)), g=bgCv(src.width*k,src.height*k), w=g.width, h=g.height, gx=g.getContext('2d',{willReadFrequently:true}); gx.drawImage(src,0,0,w,h);
-  const fine=useFine&&bg.fine, res=(fine||bg.fast).segment(g), ms=res.confidenceMasks, cm=fine?ms[0]:ms[ms.length-1], mw=cm.width, mh=cm.height, p=new Float32Array(cm.getAsFloat32Array()); res.close();
-  if(fine){ for(let i=0;i<p.length;i++) p[i]=1-p[i];
+// how sure we are that each pixel is a person. seg: the fine or fast model
+function bgProb(g,seg){ const w=g.width, h=g.height, res=seg.segment(g), ms=res.confidenceMasks, isFine=ms.length>1, cm=isFine?ms[0]:ms[ms.length-1], mw=cm.width, mh=cm.height, p=new Float32Array(cm.getAsFloat32Array()); res.close();
+  if(isFine){ for(let i=0;i<p.length;i++) p[i]=1-p[i];
     // the fine model sometimes keeps a stray patch of wall: drop whatever the fast model sees no person near
     const r2=bg.fast.segment(g), m2=r2.confidenceMasks, f=m2[m2.length-1], fw=f.width, fh=f.height, near=bgBox(new Float32Array(f.getAsFloat32Array()),fw,fh,Math.round(fw/24)); r2.close();
     for(let y=0;y<mh;y++) for(let i=0;i<mw;i++) p[y*mw+i]*=Math.min(1,near[Math.floor(y*fh/mh)*fw+Math.floor(i*fw/mw)]/.06); }
-  if(smooth){ const q=bg.prev; if(q&&q.length===p.length) for(let i=0;i<p.length;i++) p[i]=p[i]*.65+q[i]*.35; bg.prev=p; }
-  let P=p; if(mw!==w||mh!==h){ P=new Float32Array(w*h); for(let y=0;y<h;y++) for(let i=0;i<w;i++) P[y*w+i]=p[Math.min(mh-1,Math.floor(y*mh/h))*mw+Math.min(mw-1,Math.floor(i*mw/w))]; }
+  if(mw===w&&mh===h) return p;
+  const P=new Float32Array(w*h); // smooth upscale, no staircase edges
+  for(let y=0;y<h;y++){ const v=Math.max(0,Math.min(mh-1,(y+.5)*mh/h-.5)), y0=v|0, y1=Math.min(mh-1,y0+1), b=v-y0;
+    for(let i=0;i<w;i++){ const u=Math.max(0,Math.min(mw-1,(i+.5)*mw/w-.5)), x0=u|0, x1=Math.min(mw-1,x0+1), a=u-x0;
+      P[y*w+i]=(p[y0*mw+x0]*(1-a)+p[y0*mw+x1]*a)*(1-b)+(p[y1*mw+x0]*(1-a)+p[y1*mw+x1]*a)*b; } }
+  return P; }
+// src canvas -> canvas whose alpha is the people. side = working size; smooth = blend with the previous live frame
+function bgMask(src,side,seg,smooth){
+  const k=Math.min(1,side/Math.max(src.width,src.height)), g=bgCv(src.width*k,src.height*k), w=g.width, h=g.height, gx=g.getContext('2d',{willReadFrequently:true}); gx.drawImage(src,0,0,w,h);
+  const P=bgProb(g,seg||bg.fast);
+  if(smooth){ const q=bg.prev; if(q&&q.length===P.length) for(let i=0;i<P.length;i++){ const d=Math.abs(P[i]-q[i]), t=d>.5?.15:.4; P[i]=P[i]*(1-t)+q[i]*t; } bg.prev=P; } // steady edges, but quick to follow real movement
   // guided filter: pull the soft edge onto the real edges in the photo (hair, shoulders)
   const im=gx.getImageData(0,0,w,h), d=im.data, N=w*h, I=new Float32Array(N), II=new Float32Array(N), IP=new Float32Array(N);
   for(let i=0;i<N;i++){ const v=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)/255; I[i]=v; II[i]=v*v; IP[i]=v*P[i]; }
   const r=Math.max(2,Math.round(side/90)), mI=bgBox(I,w,h,r), mP=bgBox(P,w,h,r), mII=bgBox(II,w,h,r), mIP=bgBox(IP,w,h,r), A=new Float32Array(N), B=new Float32Array(N);
   for(let i=0;i<N;i++){ A[i]=(mIP[i]-mI[i]*mP[i])/(mII[i]-mI[i]*mI[i]+.0012); B[i]=mP[i]-A[i]*mI[i]; }
   const mA=bgBox(A,w,h,r), mB=bgBox(B,w,h,r);
-  for(let i=0;i<N;i++){ let t=(mA[i]*I[i]+mB[i]-.32)/.5; t=t<0?0:t>1?1:t; d[i*4]=d[i*4+1]=d[i*4+2]=0; d[i*4+3]=t*t*(3-2*t)*255; }
+  for(let i=0;i<N;i++){ let t=(mA[i]*I[i]+mB[i]-.25)/.6; t=t<0?0:t>1?1:t; d[i*4]=d[i*4+1]=d[i*4+2]=0; d[i*4+3]=t*t*(3-2*t)*255; }
   gx.putImageData(im,0,0); return g; }
+
+/* ---- hair-level cut-out for the final photos (MODNet in a worker) ----
+   Its soft edge is used only in a band around the person found above, so a messy room cannot leak in and the body cannot get holes. */
+const bgPhone=matchMedia('(pointer:coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent);
+const bgM={w:null, id:0, wait:new Map(), chain:Promise.resolve(), busy:0, off:false, ep:''};
+try{ if(localStorage.getItem('cc-matte')==='busy') bgM.off=true; }catch(e){}   // the tab died while doing this last time: stay with the lighter cut-out on this device
+const bgMFlag=on=>{ if(bgPhone&&!bgM.off) try{ on?localStorage.setItem('cc-matte','busy'):localStorage.removeItem('cc-matte'); }catch(e){} };
+addEventListener('pagehide',()=>bgMFlag(false));
+function bgMWorker(){ if(!bgM.w){ const w=bgM.w=new Worker('matte-worker.js?v=1',{type:'module'}); const end=d=>{ const f=bgM.wait.get(d.id); if(f){ bgM.wait.delete(d.id); f(d); } };
+    w.onmessage=e=>end(e.data); w.onerror=e=>{ console.warn('matte worker',e.message); bgM.off=true; for(const id of [...bgM.wait.keys()]) end({id,err:'worker'}); }; } return bgM.w; }
+function bgMWarm(){ if(!bgM.off&&!bgPhone) bgMWorker().postMessage({warm:true,gpu:true}); }
+function bgMStop(){ if(bgM.w&&!bgM.wait.size){ bgM.w.terminate(); bgM.w=null; } }
+function bgCutOf(raw){ if(!raw.cut||raw.cutR!==CELL_W/CELL_H){ let c=raw; if(raw.cam){ const q=bgCell({w:raw.width,h:raw.height}); c=bgCv(q.w,q.h); c.getContext('2d').drawImage(raw,-q.x,-q.y); } raw.cut=c; raw.cutR=CELL_W/CELL_H; raw.cutMask=null; raw.matte=null; } return raw.cut; }
+function bgMatte(raw){ if(bgM.off) return Promise.resolve(false); const cut=bgCutOf(raw); return raw.matte||(raw.matte=bgM.chain=bgM.chain.then(()=>bgMatteRun(raw,cut)).catch(e=>{ console.warn('matte skipped',e); return false; })); }
+async function bgMatteRun(raw,cut){
+  const k=512/Math.min(cut.width,cut.height), w=Math.min(1024,Math.round(cut.width*k/32)*32), h=Math.min(1024,Math.round(cut.height*k/32)*32), g=bgCv(w,h), x=g.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.drawImage(cut,0,0,w,h);
+  if(bg.fineP) await bg.fineP;
+  const im=x.getImageData(0,0,w,h), id=++bgM.id; bgMFlag(true);
+  const r=await new Promise(res=>{ bgM.wait.set(id,res); bgMWorker().postMessage({id,w,h,px:im.data,gpu:!bgPhone}); setTimeout(()=>{ if(bgM.wait.delete(id)){ bgM.off=true; res({err:'timeout'}); } },90000); }); bgMFlag(false);
+  if(r.err) throw r.err; if(raw.cut!==cut) return false; bgM.ep=r.ep;
+  const P=bgProb(g,bg.gpu||bg.fine||bg.fast), S=Math.min(w,h), inn=bgBox(P,w,h,Math.round(S*.022)), out=bgBox(P,w,h,Math.round(S*.075)), a=r.a, N=w*h, d=im.data; let n=0, ok=0;
+  for(let i=0;i<N;i++) if(inn[i]>.97){ n++; if(a[i]>.6) ok++; }
+  if(!n || ok/n<.7) return false;                       // the two models disagree: keep the steadier one
+  for(let i=0;i<N;i++){ let t=(a[i]-.03)/.93; t=t<0?0:t>1?1:t; t*=Math.min(1,Math.max(0,(out[i]-.015)/.06)); const s=Math.min(1,Math.max(0,(inn[i]-.93)/.06)); if(s>t) t=s; d[i*4]=d[i*4+1]=d[i*4+2]=0; d[i*4+3]=t*255; }
+  x.putImageData(im,0,0); raw.cutMask=g; raw.cutQ=4; return true; }
+// swap in the finer cut-out photo by photo while the user is already decorating
+let bgRefP=null;
+function bgRefine(){ if(bg.key==='none'||bgM.off||!state.shots.some(s=>s&&(s.raw||s).cutQ!==4)) return; const arr=state.shots, run=++bgM.busy; $('#bgFineNote').hidden=false;
+  bgRefP=(async()=>{ for(let i=0;i<arr.length;i++){ if(!arr[i]) continue; const ok=await bgMatte(arr[i].raw||arr[i]); if(run!==bgM.busy||state.shots!==arr) return;
+      if(ok&&arr[i].raw&&arr[i].q!==4){ arr[i]=bgCompose(arr[i]); if(!$('#editor').hidden&&ed.tab!=='_video'){ ed.proc[i]=processShot(arr[i],crop(i),i); render(); } } }
+  })().finally(()=>{ if(run===bgM.busy){ $('#bgFineNote').hidden=true; bgRefP=null; if(bgPhone) bgMStop(); } }); }
+const bgWaitFine=async()=>{ if(bgRefP){ toast('กำลังเก็บขอบให้เนียน รอแป๊บเดียว'); await bgRefP; } };
+// computers with a good graphics chip can run the fine model live too: check once that it is quick and agrees with the CPU
+async function bgTryGpu(){ if(bgPhone||bg.gpuTried||!bg.fine) return; bg.gpuTried=true;
+  try{ const src=bgLiveRaw.width>8?bgLiveRaw:null; if(!src){ bg.gpuTried=false; return; } const s=await bg.make(BG_FINE,'GPU'), g=bgCv(256,256*src.height/src.width); g.getContext('2d').drawImage(src,0,0,g.width,g.height);
+    const run=q=>{ const r=q.segment(g), a=new Float32Array(r.confidenceMasks[0].getAsFloat32Array()); r.close(); return a; }, a=run(bg.fine); let b; const ts=[]; for(let i=0;i<5;i++){ const t=performance.now(); b=run(s); ts.push(performance.now()-t); await sleep(0); }
+    let e=0; for(let i=0;i<a.length;i++) e+=Math.abs(a[i]-b[i]); e/=a.length; ts.sort((p,q)=>p-q); bg.gpuInfo=[Math.round(ts[2]),+e.toFixed(3)]; if(ts[2]<60&&e<.05) bg.gpu=s; else s.close();
+  }catch(e){ console.warn('fine live cut-out unavailable',e); } }
 const bgCell=s=>{ const R=CELL_W/CELL_H; let w=s.w, h=w/R; if(h>s.h){ h=s.h; w=h*R; } return {w,h,x:(s.w-w)/2,y:(s.h-h)/2}; };
 function bgPaint(cut,mask,key,flip){ const W=cut.width, H=cut.height, out=bgCv(W,H), x=out.getContext('2d');
   if(key==='blur') bgBlur(x,cut,mask,W,H);
   else { if(flip){ x.translate(W,0); x.scale(-1,1); } if(key==='mine'&&bg.mine) bgCover(x,bg.mine,W,H); else x.drawImage(bgScene(key,W,H),0,0); x.setTransform(1,0,0,1,0,0); }
-  const f=bgCv(W,H), fx=f.getContext('2d'); fx.drawImage(cut,0,0); fx.globalCompositeOperation='destination-in'; fx.imageSmoothingQuality='high'; fx.drawImage(mask,0,0,W,H); x.drawImage(f,0,0); return out; }
+  // see-through edges still carry the colour of the real room: under them put the person's own colours, spread outwards
+  const sw=Math.min(192,W), sh=sw*H/W, so=bgCv(sw,sh), sx=so.getContext('2d'); sx.drawImage(cut,0,0,so.width,so.height); sx.globalCompositeOperation='destination-in'; for(let i=0;i<4;i++) sx.drawImage(mask,0,0,so.width,so.height);
+  const f=bgCv(W,H), fx=f.getContext('2d'), lv=[so]; fx.imageSmoothingQuality='high'; for(const n of [96,48,24,12]){ const b=bgCv(n,n*H/W); b.getContext('2d').drawImage(lv[0],0,0,b.width,b.height); lv.unshift(b); } for(const b of lv) fx.drawImage(b,0,0,W,H);
+  const c=bgCv(W,H), cx=c.getContext('2d'); cx.imageSmoothingQuality='high'; cx.drawImage(cut,0,0); cx.globalCompositeOperation='destination-in'; cx.drawImage(mask,0,0,W,H); fx.drawImage(c,0,0);
+  fx.globalCompositeOperation='destination-in'; fx.drawImage(mask,0,0,W,H); x.drawImage(f,0,0); return out; }
 // clip=true is the quick cut-out (while shooting, and for video frames); the editor redoes shots with the fine one
 // a shot or a live-clip frame with the chosen backdrop; the untouched picture stays in .raw
 function bgCompose(shot,clip){ const raw=shot.raw||shot; if(bg.key==='none'||!bg.fast) return raw;
-  try{ if(!raw.cut||raw.cutR!==CELL_W/CELL_H){ let c=raw; if(raw.cam){ const q=bgCell({w:raw.width,h:raw.height}); c=bgCv(q.w,q.h); c.getContext('2d').drawImage(raw,-q.x,-q.y); } raw.cut=c; raw.cutR=CELL_W/CELL_H; raw.cutMask=null; }
-    const q=clip?1:bg.fine?3:2; if(!raw.cutMask||raw.cutQ<q){ raw.cutMask=bgMask(raw.cut,clip?256:640,!clip,false); raw.cutQ=q; }
-    const o=bgPaint(raw.cut,raw.cutMask,bg.key); o.raw=raw; o.bgSeq=bg.seq; return o;
+  try{ bgCutOf(raw);
+    const q=clip?1:bg.fine?3:2; if(!raw.cutMask||raw.cutQ<q){ raw.cutMask=bgMask(raw.cut,clip?320:640,clip?bg.gpu||bg.fast:bg.fine||bg.fast,false); raw.cutQ=q; }
+    const o=bgPaint(raw.cut,raw.cutMask,bg.key); o.raw=raw; o.bgSeq=bg.seq; o.q=raw.cutQ; return o;
   }catch(e){ console.warn('backdrop failed',e); return raw; } }
 async function bgApplyAll(){ if(bg.key!=='none' && !bg.fast){ if(!(await bgLoad())){ bgFail(); return; } }
   const arr=state.shots, seq=bg.seq, need=bg.fine?3:2;
-  for(let i=0;i<arr.length;i++){ const s=arr[i]; if(!s||(bg.key!=='none'&&s.bgSeq===seq&&s.raw.cutQ>=need)) continue;
-    if(bg.key!=='none'&&(s.raw||s).cutQ!==need){ $('#bgEdHint').textContent='กำลังตัดพื้นหลัง รอสักครู่'; await sleep(0); if(bg.seq!==seq) return; } arr[i]=bgCompose(s); }
-  $('#bgEdHint').textContent=BG_HINT; }
+  for(let i=0;i<arr.length;i++){ const s=arr[i]; if(!s||(bg.key!=='none'&&s.bgSeq===seq&&s.q>=need)) continue;
+    if(bg.key!=='none'&&!((s.raw||s).cutQ>=need)){ $('#bgEdHint').textContent='กำลังตัดพื้นหลัง รอสักครู่'; await sleep(0); if(bg.seq!==seq) return; } arr[i]=bgCompose(s); }
+  $('#bgEdHint').textContent=BG_HINT; bgRefine(); }
 function bgFail(){ bg.key='none'; bg.seq++; bgMark(); toast('โหลดตัวใส่ฉากหลังไม่สำเร็จ เช็กอินเทอร์เน็ตแล้วลองเลือกใหม่อีกครั้ง'); }
 
 /* ---- live preview in the booth: exactly the area that lands in the photo ---- */
@@ -136,7 +185,8 @@ const bgLiveRaw=bgCv(1,1);
 function bgLiveFrame(){ const q=bgCell({w:video.videoWidth,h:video.videoHeight}), L=state.filter==='normal'?800:480, k=L/Math.max(q.w,q.h), W=Math.round(q.w*k), H=Math.round(q.h*k);
   if(bgLiveRaw.width!==W||bgLiveRaw.height!==H){ bgLiveRaw.width=W; bgLiveRaw.height=H; bg.prev=null; }
   bgLiveRaw.getContext('2d').drawImage(video,q.x,q.y,q.w,q.h,0,0,W,H);
-  return bgPaint(bgLiveRaw,bgMask(bgLiveRaw,256,false,true),bg.key,state.mirror); }   // the preview is flipped by CSS, so the backdrop is flipped back
+  if(bg.fine&&!bg.gpuTried&&!state.busy) bgTryGpu();
+  return bgPaint(bgLiveRaw,bgMask(bgLiveRaw,320,bg.gpu||bg.fast,true),bg.key,state.mirror); }   // the preview is flipped by CSS, so the backdrop is flipped back
 
 /* ---- picking a backdrop (same tiles in the booth and in the editor) ---- */
 function bgMark(){ document.querySelectorAll('.bgt').forEach(b=>{ const on=b.dataset.k===bg.key; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); }); }

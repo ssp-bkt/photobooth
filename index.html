@@ -515,7 +515,7 @@ dialog#maker::backdrop,dialog#printer::backdrop{background:rgba(20,16,24,.45);-w
 
   <!-- ===== EDITOR ===== -->
   <section id="editor" class="grid" hidden>
-    <div class="stagewrap"><canvas id="stage"></canvas><button class="zoombtn adjbtn" id="adjOpen" aria-label="ปรับแสงและสีเอง"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>ปรับเอง</button>
+    <div class="stagewrap"><div class="bgload" id="bgFineNote" hidden>กำลังเก็บขอบให้เนียน</div><canvas id="stage"></canvas><button class="zoombtn adjbtn" id="adjOpen" aria-label="ปรับแสงและสีเอง"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>ปรับเอง</button>
       <div class="adjpop" id="adjPop" hidden>
         <div class="adjhead"><b>ปรับแสงและสีเอง</b><button class="btn" id="adjClose" aria-label="ปิด">✕</button></div>
         <div class="adjbody">
@@ -695,7 +695,7 @@ dialog#maker::backdrop,dialog#printer::backdrop{background:rgba(20,16,24,.45);-w
   </div>
 </dialog>
 
-<script src="backdrop.js?v=1"></script>
+<script src="backdrop.js?v=2"></script>
 <script>
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1054,7 +1054,7 @@ function grab(src, sw, sh, mirror, overlay){
   if(overlay && overlay.width) x.drawImage(overlay,0,0,c.width,c.height);
   return c;
 }
-function takeShot(){ const raw=grab(video, video.videoWidth, video.videoHeight, state.mirror); raw.cam=true; state.clips[state.shots.length]=takeClip(); state.shots.push(bgCompose(raw,true)); }
+function takeShot(){ const raw=grab(video, video.videoWidth, video.videoHeight, state.mirror); raw.cam=true; state.clips[state.shots.length]=takeClip(); state.shots.push(bgCompose(raw,true)); if(bg.key!=='none'&&bg.fast&&!bgPhone) bgMatte(raw); }
 const crop = i => state.crops[i] || (state.crops[i]={z:1,x:0,y:0});
 function cropGeom(src,cr){ const r=Math.max(CELL_W/src.width, CELL_H/src.height)*cr.z, dw=src.width*r, dh=src.height*r;
   return {dw, dh, left:(CELL_W-dw)/2+cr.x*(dw-CELL_W)/2, top:(CELL_H-dh)/2+cr.y*(dh-CELL_H)/2}; }
@@ -3626,9 +3626,9 @@ $('#zoom').addEventListener('click',e=>{ if(e.target.classList.contains('zoomin'
 /* ---- export ---- */
 function exportBlob(){ return new Promise(res=>{ const s=ed.sel; ed.sel=null; render(); stage.toBlob(b=>{ ed.sel=s; render(); res(b); },'image/png'); }); }
 function fileName(){ const d=new Date(), p=n=>String(n).padStart(2,'0'); return `chaechae-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.png`; }
-async function download(){ const b=await exportBlob(), url=URL.createObjectURL(b), a=document.createElement('a');
+async function download(){ await bgWaitFine(); const b=await exportBlob(), url=URL.createObjectURL(b), a=document.createElement('a');
   a.href=url; a.download=fileName(); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000); toast('เซฟรูปแล้ว'); tally('saves'); }
-async function share(){ const b=await exportBlob(), f=new File([b], fileName(), {type:'image/png'});
+async function share(){ if(bgRefP){ toast('กำลังเก็บขอบให้เนียน อีกแป๊บเดียวค่อยกดแชร์นะ'); return; } const b=await exportBlob(), f=new File([b], fileName(), {type:'image/png'});
   if(navigator.canShare && navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f], title:'chaechae'}); tally('saves'); }catch(e){} }
   else { toast('เบราว์เซอร์นี้แชร์ตรงไม่ได้ — ดาวน์โหลดให้แทนนะ'); await download(); } }
 
@@ -3921,6 +3921,7 @@ async function encodeMp4(seq,total,fps,W,H,onProg){
   await enc.flush(); enc.close(); if(err) throw err; muxer.finalize(); return new Blob([muxer.target.buffer],{type:'video/mp4'}); }
 let liveVid=null;
 async function makeLiveVideo(){
+  await bgWaitFine();
   const type=pickVideoType(); if(!type && !window.VideoEncoder){ toast('เบราว์เซอร์นี้สร้างวิดีโอไม่ได้ ลองเปิดด้วย Chrome หรือ Safari'); return; }
   if(!hasClips()){ toast('ภาพเคลื่อนไหวใช้ได้กับรูปที่ถ่ายจากกล้องเท่านั้น'); return; }
   const btn=$('#liveBtn'), label=btn.innerHTML; btn.disabled=true;
@@ -3986,7 +3987,7 @@ document.querySelectorAll('.about h1, .about p, .side .hint, .mk .hint').forEach
 applyEvent(); setCell();
 buildBoothUI(); buildEditorUI(); buildBackdropUI(); renderSummary(); afterEventUI();
 $('#openMaker').onclick=openMaker;
-$('#printBtn').onclick=openPrinter;
+$('#printBtn').onclick=async()=>{ await bgWaitFine(); openPrinter(); };
 function adjToggle(open){ const pop=$('#adjPop'); open=open??pop.hidden; pop.hidden=!open; $('#adjOpen').classList.toggle('on',open); }
 $('#adjOpen').onclick=()=>adjToggle(); $('#adjOpen2').onclick=()=>adjToggle(true); $('#adjClose').onclick=()=>adjToggle(false);
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !$('#adjPop').hidden) adjToggle(false); });
