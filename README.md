@@ -12,5 +12,6 @@ https://ssp-bkt.github.io/photobooth/
 - ไลบรารีสร้าง QR: qrcode-generator (Kazuhiko Arase) — MIT License
 - ไลบรารีทำไฟล์ MP4: mp4-muxer (Vanilagy) — MIT License
 - ไลบรารีเชื่อมมือถือเป็นกล้อง: PeerJS — MIT License
+- ตัวตัดพื้นหลัง: MediaPipe Tasks Vision และโมเดล Selfie Segmentation (Google) — Apache License 2.0 · ทำงานในเครื่องของผู้ใช้ ภาพไม่ถูกส่งออก
 - "QR Code" เป็นเครื่องหมายการค้าจดทะเบียนของ DENSO WAVE INCORPORATED
 - สไตล์พิกเซล 8-bit วาดขึ้นเองทั้งหมด ไม่ได้ใช้ตัวละครหรือไอเทมจากเกมใด
